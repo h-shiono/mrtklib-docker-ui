@@ -9,11 +9,12 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from mrtklib_web_ui.paths import WORKSPACE_ROOT
 from mrtklib_web_ui.services.private_toml import dumps_tables, write_private_toml
 
 router = APIRouter()
 
-AI_SETTINGS_PATH = Path("/workspace/.ai_settings.toml")
+AI_SETTINGS_PATH = WORKSPACE_ROOT / ".ai_settings.toml"
 DOCS_URL = "https://h-shiono.github.io/MRTKLIB/reference/config-options/"
 REF_CACHE_PATH = Path("/tmp/mrtklib_ref_cache.txt")
 

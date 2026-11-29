@@ -210,7 +210,7 @@ class QzssClasRequest(BaseModel):
     year: Year
     doy: Doy
     session: Session = "a"
-    dest_dir: str = "/workspace/downloads/clas"
+    dest_dir: str = str(DOWNLOADS_DIR / "clas")
 
 
 @router.post("/qzss/clas")
@@ -233,7 +233,7 @@ class QzssMadocaRequest(BaseModel):
     doy: Doy
     session: Session = "a"
     prn: str = Field(default="Q01", pattern=r"^(Q0[1-7]|all)$")
-    dest_dir: str = "/workspace/downloads/madoca"
+    dest_dir: str = str(DOWNLOADS_DIR / "madoca")
 
 
 @router.post("/qzss/madoca")
@@ -268,7 +268,7 @@ class IgsProductRequest(BaseModel):
     doy: Doy
     product_type: str = "brdc"
     analysis_center: str = Field(default="IGS", pattern=r"^[A-Za-z0-9]{3}$")
-    dest_dir: str = "/workspace/downloads/igs"
+    dest_dir: str = str(DOWNLOADS_DIR / "igs")
 
 
 @router.post("/igs/products")
@@ -310,7 +310,7 @@ class GsiCorsRequest(BaseModel):
     station: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
     year: Year
     doy: Doy
-    dest_dir: str = "/workspace/downloads/gsi"
+    dest_dir: str = str(DOWNLOADS_DIR / "gsi")
 
 
 @router.post("/gsi/cors")

@@ -61,13 +61,13 @@ async def list_roots() -> list[RootInfo]:
     """List available volume roots."""
     roots = [
         RootInfo(
-            path="/workspace",
+            path=str(WORKSPACE_ROOT),
             label="Workspace (output)",
             writable=True,
             mounted=WORKSPACE_ROOT.exists(),
         ),
         RootInfo(
-            path="/data",
+            path=str(DATA_ROOT),
             label="Data (read-only)",
             writable=False,
             mounted=DATA_ROOT.exists() and any(DATA_ROOT.iterdir()) if DATA_ROOT.exists() else False,
@@ -78,7 +78,7 @@ async def list_roots() -> list[RootInfo]:
         if CORRECTIONS_ROOT.exists() and any(CORRECTIONS_ROOT.iterdir()):
             roots.append(
                 RootInfo(
-                    path="/opt/mrtklib/corrections",
+                    path=str(CORRECTIONS_ROOT),
                     label="System (read-only)",
                     writable=False,
                     mounted=True,
@@ -116,7 +116,7 @@ async def list_corrections() -> dict[str, list[dict[str, Any]]]:
 
 
 @router.get("/browse", response_model=DirectoryListing)
-async def browse_directory(path: str = "/workspace") -> DirectoryListing:
+async def browse_directory(path: str = str(WORKSPACE_ROOT)) -> DirectoryListing:
     """Browse files and directories in workspace or data."""
     target_path = _resolve_path(path)
 
@@ -127,7 +127,7 @@ async def browse_directory(path: str = "/workspace") -> DirectoryListing:
         # Graceful degradation for unmounted /data
         root = _find_root(target_path)
         if root == DATA_ROOT:
-            return DirectoryListing(path="/data", items=[])
+            return DirectoryListing(path=str(DATA_ROOT), items=[])
         raise HTTPException(status_code=404, detail="Path not found")
 
     if not target_path.is_dir():
