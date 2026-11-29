@@ -96,7 +96,7 @@ class ConvertRequest(BaseModel):
 
 
 def build_convert_cmd(req: ConvertRequest) -> list[str]:
-    cmd = ["/usr/local/bin/mrtk", "convert"]
+    cmd = ["mrtk", "convert"]
     if req.format:
         cmd += ["-r", req.format]
     if req.receiver_options:
