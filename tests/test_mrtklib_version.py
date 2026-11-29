@@ -5,10 +5,7 @@ import os
 
 import pytest
 
-import importlib
-
-# the package exports a main() function, so import the module explicitly
-main = importlib.import_module("mrtklib_web_ui.main")
+from mrtklib_web_ui import main
 
 
 @pytest.mark.parametrize("out, expected", [

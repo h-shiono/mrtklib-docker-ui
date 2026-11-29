@@ -16,9 +16,6 @@ dependencies = [
     "httpx>=0.27.0",
 ]
 
-[project.scripts]
-mrtklib-web-ui = "mrtklib_web_ui:main"
-
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
