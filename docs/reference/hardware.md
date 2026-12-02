@@ -77,7 +77,7 @@ Reports from other receivers and regions are very welcome on
 | Serial passed into the container (Linux) | Real (CLAS to RTCM3 with a mosaic-G5) |
 | Browser serial (Web Serial), Monitor | Simulated port replaying a u-blox capture; with a real mosaic on macOS the connection only |
 | Browser serial, Streams | Simulated mosaic-G5 port with the real `mrtk relay` |
-| Browser serial, CLAS to RTCM3 | Untested |
+| Browser serial, CLAS to RTCM3 | Real (mosaic-G5, Chrome on macOS): the receiver gets the RTCM3 and uses it, keeps running in a background tab, and closing the tab stops it |
 | Streams Messages / Receiver / Console on a relay's serial port | Simulated receiver with the real `mrtk relay` |
 | Monitor, two streams at once | Two relays through the API; the overlay not yet with live streams |
 
