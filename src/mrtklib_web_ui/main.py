@@ -149,15 +149,15 @@ async def mrtklib_version() -> dict[str, str | list[str]]:
     """Get the MRTKLIB version (from ``mrtk --version``) and available subcommands."""
     import shutil
 
-    mrtk_path = shutil.which("mrtk") or "/usr/local/bin/mrtk"
-    mrtk_available = Path(mrtk_path).exists()
+    mrtk_path = shutil.which("mrtk")
+    mrtk_available = mrtk_path is not None
 
     # Known mrtk subcommands
     known_subcommands = [
         "post", "run", "relay", "convert", "ssr2obs", "ssr2osr", "bias", "dump", "cssr2rtcm3", "l6extract",
     ]
     subcommands = known_subcommands if mrtk_available else []
-    version, git = await _read_mrtk_version(mrtk_path) if mrtk_available else ("", "")
+    version, git = await _read_mrtk_version(mrtk_path) if mrtk_path else ("", "")
 
     return {
         "version": version,

@@ -466,7 +466,7 @@ class MrtkPostJob(BaseModel):
 class MrtkPostService:
     """Service for running mrtk post post-processing."""
 
-    def __init__(self, mrtk_bin_path: str = "/usr/local/bin/mrtk"):
+    def __init__(self, mrtk_bin_path: str = "mrtk"):
         self.mrtk_bin_path = mrtk_bin_path
 
     def generate_conf_file(self, config: MrtkPostConfig) -> str:

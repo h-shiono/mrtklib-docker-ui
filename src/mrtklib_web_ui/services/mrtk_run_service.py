@@ -565,7 +565,7 @@ class MrtkRunStartRequest(BaseModel):
 class MrtkRunService:
     """Manages mrtk run (rtkrcv) process lifecycle."""
 
-    def __init__(self, mrtk_bin_path: str = "/usr/local/bin/mrtk"):
+    def __init__(self, mrtk_bin_path: str = "mrtk"):
         self.mrtk_bin_path = mrtk_bin_path
         self._process: Optional[asyncio.subprocess.Process] = None
         self._telnet_reader: Optional[asyncio.StreamReader] = None

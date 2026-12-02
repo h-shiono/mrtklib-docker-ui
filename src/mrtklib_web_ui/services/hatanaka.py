@@ -13,7 +13,6 @@ be written gzipped, without a shell pipeline.
 
 import asyncio
 import gzip
-import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
@@ -32,7 +31,7 @@ _CHUNK = 1 << 20
 def build_args(direction: Direction, skip_strange: bool, reset_epochs: int | None) -> list[str]:
     """Command line for the filter (no file arguments)."""
     tool = TOOLS[direction]
-    args = [shutil.which(tool) or tool]
+    args = [tool]
     if skip_strange:
         args.append("-s")
     if direction == "compress" and reset_epochs:
