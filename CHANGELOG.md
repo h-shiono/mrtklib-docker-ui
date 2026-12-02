@@ -50,6 +50,14 @@ stays open on every interface; `-p 127.0.0.1:8080:8000` limits it.
   them. `[streams]` is never kept, and Real-time drops `[console] passwd`.
 
 ### Changed
+- MRTKLIB pinned to v0.7.19 (#239), from 0.7.17. New TOML keys
+  `[rejection] code_innovation` and `[kalman_filter.measurement_error]
+  semicodeless_code_factor` have no form field but survive import → export;
+  the `.conf` import reads them and `pos2-rejphase`. Results change: CLAS in
+  Real-time (same observation slots as Post-processing), VRS-RTK frequency
+  selection per system, the SNR mask on the CLAS paths, kinematic RTK, PPP
+  satellite antenna, Galileo HAS, and GPS / QZS L5 in the RTCM3 from CLAS to
+  RTCM3. `docs/deployment/upgrade.md` lists what to check.
 - Settings are read-only while their process runs (#203): the Real-time and
   Post-processing configuration (preset load, import and the Config
   Assistant too), and a running stream's input and outputs in Streams.
