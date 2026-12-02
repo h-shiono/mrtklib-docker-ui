@@ -15,6 +15,10 @@ started with `docker run -p 8080:8000` is not changed by the upgrade and
 stays open on every interface; `-p 127.0.0.1:8080:8000` limits it.
 
 ### Added
+- CLAS to RTCM3 takes a **Browser serial** input (#250): the browser opens
+  the receiver port on its own computer, sends the SBF to the pipeline and
+  writes the RTCM3 back to the port. The pipeline runs while the tab is open
+  and stops as a whole when it closes.
 - Optional access token (#86): with `MRTK_AUTH_TOKEN` set, every API and
   WebSocket route needs it. The UI shows a sign-in screen once per browser
   (session cookie, 30 days) and a Sign out button in the header; scripts send

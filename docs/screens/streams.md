@@ -85,10 +85,13 @@ since v0.6.5; the image bundles the pinned version.
 
 - One form sets up the computer, receiver and CLAS chain: Septentrio SBF (with
   the QZSS L6 CLAS frames) → `cssr2rtcm3` → RTCM3 → back to the receiver.
-- **Input** as in Multi-Stream: serial (`ttyACM0:115200`) or TCP client
-  (`host:port`). On macOS, serve the port from the host, as
-  [Serial devices](../getting-started/serial.md#other-options) shows, and
-  use TCP Client `host.docker.internal:9001`.
+- **Input** as in Multi-Stream: serial (`ttyACM0:115200`), TCP client
+  (`host:port`), or **Browser serial**. With Browser serial the browser opens
+  the receiver port on its own computer and writes the RTCM3 back to it; the
+  pipeline stops when the tab closes, so use it to try CLAS to RTCM3 out. For
+  unattended use on macOS, serve the port from the host, as
+  [Serial devices](../getting-started/serial.md#other-options) shows, and use
+  TCP Client `host.docker.internal:9001`.
 - **Outputs** as in Multi-Stream: the first is the bridge to `cssr2rtcm3`
   (`tcpsvr`, port editable). Add a file to record the raw SBF (restart-safe),
   or a TCP server to hand it to other programs.
