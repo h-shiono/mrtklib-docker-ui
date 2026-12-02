@@ -78,6 +78,36 @@ describe('ProcessingConfigPanel read-only (#203)', () => {
     expect(onConfigChange).not.toHaveBeenCalled();
   });
 
+  it('drops a file picked in a browser opened before the lock', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('/api/files/browse')) {
+        return new Response(JSON.stringify({
+          path: '/data', items: [{ name: 'new.obs', path: '/data/new.obs', type: 'file', size: 1 }],
+        }), { status: 200 });
+      }
+      if (url.endsWith('/api/files/roots')) {
+        return new Response(JSON.stringify([{ path: '/data', label: 'Data', writable: false, mounted: true }]), { status: 200 });
+      }
+      return new Response('[]', { status: 200 });
+    }));
+    function Harness() {
+      const [readOnly, setReadOnly] = useState(false);
+      return (
+        <>
+          <button type="button" hidden onClick={() => setReadOnly(true)}>lock</button>
+          <ProcessingConfigPanel config={DEFAULT_MRTK_POST_CONFIG} onConfigChange={vi.fn()} execution={execution} readOnly={readOnly} />
+        </>
+      );
+    }
+    renderWithMantine(<Harness />);
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole('button', { name: 'Browse' })[0]);
+    await user.click(await screen.findByText('new.obs'));
+    fireEvent.click(screen.getByText('lock'));  // a run starts elsewhere
+    await user.click(screen.getByRole('button', { name: 'Select' }));
+    expect(execution.onRoverFileChange).not.toHaveBeenCalled();
+  });
+
   it('is editable when not running', async () => {
     const user = userEvent.setup();
     renderPanel(false);

@@ -431,12 +431,13 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
     setFileBrowserOpened(true);
   }, []);
 
+  // The callback was made when the picker opened: a run that started since
+  // (from another tab, say) has locked the form, so drop the selection then.
   const handleFileBrowserSelect = useCallback((path: string) => {
-    if (fileBrowserCallbackRef.current) {
-      fileBrowserCallbackRef.current(path);
-      fileBrowserCallbackRef.current = null;
-    }
-  }, []);
+    const onSelect = fileBrowserCallbackRef.current;
+    fileBrowserCallbackRef.current = null;
+    if (onSelect && !readOnly) onSelect(path);
+  }, [readOnly]);
 
   // Correction files state
   interface CorrectionFile { filename: string; path: string; size_bytes: number }

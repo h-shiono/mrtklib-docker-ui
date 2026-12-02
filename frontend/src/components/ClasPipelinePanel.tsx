@@ -20,6 +20,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { useUnmounted } from '../hooks/useUnmounted';
 import {
   IconAlertCircle,
   IconLock,
@@ -175,6 +176,7 @@ export function ClasPipelinePanel({ onLiveChange }: {
   const [submitting, setSubmitting] = useState(false);
   /** This page's Browser serial port, while it feeds the pipeline. */
   const serialRef = useRef<BrowserSerialSession | null>(null);
+  const unmounted = useUnmounted(() => void serialRef.current?.close());
   useReportLive(onLiveChange, [pipelineStatus.state]);
 
   // --- Logs of the two processes ---
@@ -295,6 +297,11 @@ export function ClasPipelinePanel({ onLiveChange }: {
         bridge_port: bridgePort,
         outputs: outputs.map(outputArg),
       });
+      if (serial && unmounted.current) {
+        // Signed out while starting: the pipeline stops when no page attaches.
+        void serial.close();
+        return;
+      }
       setPipelineStatus(status);
       if (serial) {
         serialRef.current = serial;
