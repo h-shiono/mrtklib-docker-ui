@@ -41,7 +41,7 @@ follows that version.
 
 | UI | MRTKLIB |
 |---|---|
-| v0.5.0 | 0.7.18 |
+| v0.5.0 | 0.7.19 |
 | v0.4.4 – v0.4.9 | 0.7.17 |
 | v0.3.1 – v0.4.3 | 0.7.11 |
 | v0.3.0 | 0.7.6 |
@@ -120,11 +120,42 @@ configuration:
   Epochs** and **Init Reset** never reached `mrtk run`, which always averaged
   without limit. v0.5.0 passes them, so check them before a run.
 
-### MRTKLIB 0.7.18
+### MRTKLIB 0.7.18 and 0.7.19
 
-The image moves from MRTKLIB 0.7.17 to 0.7.18. Its
-[upgrade notes](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.18/)
-list what changes; for the UI, these matter:
+The image moves from MRTKLIB 0.7.17 to 0.7.19. The upgrade notes of
+[0.7.18](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.18/)
+and [0.7.19](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.19/)
+list what changes; for the UI, these matter.
+
+From 0.7.19:
+
+- **CLAS in Real-time:** `mrtk run` now sets up the observation slots as
+  `mrtk post` does, so Galileo runs on E1 + E5a and, where L2 is listed, QZSS
+  on L1 + L2. Real-time CLAS results move to the Post-processing values; some
+  get better, some worse.
+- **GPS frequency / QZS frequency** (CLAS PPP-RTK/VRS section): MRTKLIB now
+  picks the pair from the signals list when the key is absent (`auto`). The
+  form always writes the key, so the UI does not use `auto`: an imported TOML
+  without it gets `l1+l2`. With a receiver that has L5 but no L2 (DATAGNSS
+  MA-10P, for example), set `l1+l5`.
+- **Kinematic RTK:** relative modes start from the broadcast ionosphere model;
+  GLONASS AR `off` now keeps GLONASS out of AR (it acted like `on`); the hold
+  variance from the form is now used in RTK. RTK results change.
+- **Post-processing:** the signals list now takes precedence over the PPP
+  signal selection.
+- **PPP:** with Satellite Antenna on, the satellite PCV is applied, and
+  uncombined IGS PPP uses a PCO per frequency. PPP results change.
+- **Galileo HAS:** Galileo satellites are used again, so HAS results change.
+- **Kalman filter:** outputs move slightly (under 1 cm) and Post-processing
+  takes somewhat longer.
+- **RINEX Converter:** Galileo E5a+b I is written as `C8I` / `L8I` (was
+  `C8L`).
+- **New MRTKLIB keys without a form field:** `[rejection] code_innovation`
+  and `[kalman_filter.measurement_error] semicodeless_code_factor`. A TOML
+  that sets them keeps them on export and in presets. The DATAGNSS DGS L6
+  input (`format = "dgs"`) is not offered in Real-time yet.
+
+From 0.7.18:
 
 - **CLAS VRS-RTK frequencies** (GPS frequency / QZS frequency in the CLAS
   PPP-RTK/VRS section): the GPS setting no longer applies to QZS; set QZS
