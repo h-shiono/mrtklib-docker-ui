@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -20,6 +20,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { useUnmounted } from '../hooks/useUnmounted';
 import {
   IconAlertCircle,
   IconLock,
@@ -34,8 +35,17 @@ import { StreamPathHelp } from './StreamPathHelp';
 import { randomUUID } from '../utils/uuid';
 import { useWebSocket, type LogMessage } from '../hooks';
 import * as clasApi from '../api/clasPipeline';
+import { browserIngestUrl } from '../api/mrtkRelay';
+import {
+  BAUD_RATES,
+  BrowserSerialSession,
+  DEFAULT_BAUD as DEFAULT_BROWSER_BAUD,
+  isPickerCancelled,
+  webSerialAvailable,
+} from '../utils/webSerial';
 import { StatusBadge } from './common/StatusBadge';
-import { processTone, type ProcessState } from '../utils/status';
+import { processTone, type LiveState, type ProcessState } from '../utils/status';
+import { useReportLive } from '../hooks/useReportLive';
 import { FONT_SIZE, MONO } from '../utils/typography';
 import { FormRow } from './common/FormRow';
 import { FORM_LABEL_GAP, FORM_LABEL_WIDTH } from '../utils/formLayout';
@@ -81,6 +91,11 @@ function ClasHelp() {
             (e.g. <Code style={code}>--device=/dev/ttyUSB0</Code>) and configure the receiver
             to output SBF and accept RTCM3 on that same port.
           </Text>
+          <Text size="xs">
+            <b>Browser serial</b> uses a port on the computer this browser runs on
+            (Chrome or Edge): it runs while this tab stays open, so it suits
+            trying CLAS to RTCM3 out rather than unattended use.
+          </Text>
         </Stack>
       </Popover.Dropdown>
     </Popover>
@@ -103,17 +118,22 @@ const MAX_OUTPUTS = 4;
 
 const outputArg = (o: ClasOutput) => `${o.type}://${o.path.trim()}`;
 
-/** The receiver input: a serial port (`device[:baud]`, as in Stream Relay) or
+/** The receiver input: a serial port (`device[:baud]`, as in Stream Relay),
  *  a TCP client (`host:port`), e.g. a relay on another machine that serves
- *  the receiver's serial port with `-b 1`. */
-type InputType = 'serial' | 'tcpcli';
+ *  the receiver's serial port with `-b 1`, or a port this browser opens
+ *  (#250; the path is then the baud rate, the port is picked on Start). */
+type InputType = 'serial' | 'tcpcli' | 'browser';
+/** Web Serial works in this browser and page (Chrome / Edge, localhost or https). */
+const BROWSER_SERIAL_AVAILABLE = webSerialAvailable();
 const INPUT_TYPES = [
   { value: 'serial', label: 'Serial' },
   { value: 'tcpcli', label: 'TCP Client' },
+  { value: 'browser', label: 'Browser serial', disabled: !BROWSER_SERIAL_AVAILABLE },
 ];
 const INPUT_PLACEHOLDER: Record<InputType, string> = {
   serial: 'ttyACM0:115200',
   tcpcli: 'host.docker.internal:9001',
+  browser: '',
 };
 const DEFAULT_BAUD = 115200;
 
@@ -128,7 +148,10 @@ const STATE_LABEL: Record<string, string> = {
   stopping: 'Stopping', stopped: 'Stopped', error: 'Error',
 };
 
-export function ClasPipelinePanel() {
+export function ClasPipelinePanel({ onLiveChange }: {
+  /** Whether the pipeline is alive, for the header dot (#202). */
+  onLiveChange?: (state: LiveState | null) => void;
+} = {}) {
   // --- Reference data ---
   const [receivers, setReceivers] = useState<clasApi.ReceiverPreset[]>([]);
   const [serialPorts, setSerialPorts] = useState<clasApi.SerialPort[]>([]);
@@ -151,6 +174,10 @@ export function ClasPipelinePanel() {
     bridge_port: null,
   });
   const [submitting, setSubmitting] = useState(false);
+  /** This page's Browser serial port, while it feeds the pipeline. */
+  const serialRef = useRef<BrowserSerialSession | null>(null);
+  const unmounted = useUnmounted(() => void serialRef.current?.close());
+  useReportLive(onLiveChange, [pipelineStatus.state]);
 
   // --- Logs of the two processes ---
   const [relayLog, setRelayLog] = useState<string[]>([]);
@@ -237,17 +264,50 @@ export function ClasPipelinePanel() {
   };
 
   const handleStart = async () => {
+    // Browser serial opens its port first: the picker needs this click's
+    // user activation, so nothing may be awaited before it (L31).
+    let serial: BrowserSerialSession | null = null;
+    if (inputType === 'browser') {
+      try {
+        serial = await BrowserSerialSession.open(
+          BAUD_RATES.includes(inputPath) ? inputPath : DEFAULT_BROWSER_BAUD,
+          (reason) => {
+            if (serialRef.current === serial) serialRef.current = null;
+            if (reason) setRelayLog((prev) => [...prev.slice(-MAX_LOG_LINES + 1), `[ERROR] ${reason}`]);
+          },
+        );
+      } catch (e) {
+        if (!isPickerCancelled(e)) {
+          setPipelineStatus((prev) => ({
+            ...prev,
+            state: 'error',
+            error_message: e instanceof Error ? e.message : 'Failed to open the serial port',
+          }));
+        }
+        return;
+      }
+    }
     setSubmitting(true);
     setRelayLog([]);
     setCssrLog([]);
     try {
       const status = await clasApi.startPipeline({
         receiver_id: receiverId,
-        ...startInput(),
+        ...(serial ? { browser_input: serial.label } : startInput()),
         bridge_port: bridgePort,
         outputs: outputs.map(outputArg),
       });
+      if (serial && unmounted.current) {
+        // Signed out while starting: the pipeline stops when no page attaches.
+        void serial.close();
+        return;
+      }
       setPipelineStatus(status);
+      if (serial) {
+        serialRef.current = serial;
+        serial.attach(browserIngestUrl(RELAY_PROCESS_ID, status.browser_token ?? ''));
+        setRelayLog((prev) => [...prev, `[INFO] Input: ${serial.label} (browser serial)`]);
+      }
       // A file output that would overwrite an existing file is numbered
       // (_2, _3, ...) by the server; say which file is written.
       const numbered = outputs.flatMap((o, i) => {
@@ -256,6 +316,7 @@ export function ClasPipelinePanel() {
       });
       if (numbered.length) setRelayLog((prev) => [...prev, ...numbered]);
     } catch (e) {
+      void serial?.close();
       setPipelineStatus((prev) => ({
         ...prev,
         state: 'error',
@@ -286,7 +347,7 @@ export function ClasPipelinePanel() {
   const [rightTab, setRightTab] = useState<string | null>('relay');
   const isRunning =
     pipelineStatus.state === 'running' || pipelineStatus.state === 'starting';
-  const canStart = !isRunning && !!inputPath.trim() && !submitting;
+  const canStart = !isRunning && (inputType === 'browser' || !!inputPath.trim()) && !submitting;
   // Serial ports with the receiver's default baud, as `device:baud`.
   const portOptions = useMemo(() => {
     const baud = receivers.find((r) => r.id === receiverId)?.default_input_baud ?? DEFAULT_BAUD;
@@ -389,23 +450,38 @@ export function ClasPipelinePanel() {
                 onChange={(v) => {
                   if (!v || v === inputType) return;
                   setInputType(v as InputType);
-                  setInputPath('');
+                  setInputPath(v === 'browser' ? DEFAULT_BROWSER_BAUD : '');
                 }}
                 data={INPUT_TYPES}
                 allowDeselect={false}
                 disabled={isRunning}
                 style={{ width: 120, flexShrink: 0 }}
               />
-              <Autocomplete
-                aria-label="Input path"
-                value={inputPath}
-                onChange={setInputPath}
-                data={inputType === 'serial' ? portOptions : []}
-                placeholder={INPUT_PLACEHOLDER[inputType]}
-                disabled={isRunning}
-                style={{ flex: 1, minWidth: 0 }}
-                styles={{ input: { fontFamily: MONO } }}
-              />
+              {inputType === 'browser' ? (
+                // The port is picked on Start; only the baud rate is set here.
+                <Select
+                  aria-label="Baud rate"
+                  value={BAUD_RATES.includes(inputPath) ? inputPath : DEFAULT_BROWSER_BAUD}
+                  onChange={(v) => v && setInputPath(v)}
+                  data={BAUD_RATES.map((b) => ({ value: b, label: `${b} baud` }))}
+                  allowDeselect={false}
+                  disabled={isRunning}
+                  title="The port is chosen when you press Start"
+                  style={{ flex: 1, minWidth: 0 }}
+                  styles={{ input: { fontFamily: MONO } }}
+                />
+              ) : (
+                <Autocomplete
+                  aria-label="Input path"
+                  value={inputPath}
+                  onChange={setInputPath}
+                  data={inputType === 'serial' ? portOptions : []}
+                  placeholder={INPUT_PLACEHOLDER[inputType]}
+                  disabled={isRunning}
+                  style={{ flex: 1, minWidth: 0 }}
+                  styles={{ input: { fontFamily: MONO } }}
+                />
+              )}
             </Group>
           </FormRow>
 

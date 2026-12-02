@@ -15,6 +15,8 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from mrtklib_web_ui.services.mask_credentials import mask_log_line
 from mrtklib_web_ui.services.input_staging import remove_stage_dir, stage_paths
+from mrtklib_web_ui.services.mrtk_args import epoch_args
+from mrtklib_web_ui.services import toml_extras
 from mrtklib_web_ui.services.stream_lines import iter_lines
 
 
@@ -50,6 +52,26 @@ def _sat_list_str(v: Any) -> str:
 SatList = Annotated[str, BeforeValidator(_sat_list_str)]
 
 logger = logging.getLogger(__name__)
+
+# Seconds mrtk post gets to exit after SIGTERM before it is killed (#234).
+STOP_TIMEOUT = 5.0
+
+
+async def _end_process(process: asyncio.subprocess.Process, timeout: float) -> None:
+    """Terminate a process, then kill it if it is still alive after ``timeout``."""
+    if process.returncode is not None:
+        return
+    try:
+        process.terminate()
+        await asyncio.wait_for(process.wait(), timeout=timeout)
+    except ProcessLookupError:
+        return
+    except TimeoutError:
+        try:
+            process.kill()
+        except ProcessLookupError:
+            return
+        await process.wait()
 
 # Pattern to match mrtk_post progress output:
 # "processing : 2024/01/01 00:00:00.0 Q=1 ns=10 ratio=50.0"
@@ -111,8 +133,8 @@ class CorrectionsConfig(BaseModel):
     shapiro_delay: bool = False
     exclude_qzs_ref: bool = False
     no_phase_bias_adj: bool = False
-    gps_frequency: str = "l1+l2"
-    qzs_frequency: str = "l1+l2"
+    gps_frequency: str = "auto"  # MRTKLIB v0.7.19: picked from the signals list
+    qzs_frequency: str = "auto"
     tidal_correction: str = "off"      # off/on/otl/solid+otl-clasgrid+pole
     snr_fixed: int = 0                 # v0.7.6
 
@@ -412,6 +434,9 @@ class MrtkPostConfig(BaseModel):
     output: OutputConfig = Field(default_factory=OutputConfig)
     files: FilesConfig = Field(default_factory=FilesConfig)
     server: ServerConfig = Field(default_factory=ServerConfig)
+    # Keys of an imported TOML that no form field reads, written back as they
+    # came (#230; see services/toml_extras.py).
+    extra_toml: dict[str, Any] = Field(default_factory=dict)
 
 
 # ── Job types ────────────────────────────────────────────────────────────────
@@ -441,7 +466,7 @@ class MrtkPostJob(BaseModel):
 class MrtkPostService:
     """Service for running mrtk post post-processing."""
 
-    def __init__(self, mrtk_bin_path: str = "/usr/local/bin/mrtk"):
+    def __init__(self, mrtk_bin_path: str = "mrtk"):
         self.mrtk_bin_path = mrtk_bin_path
 
     def generate_conf_file(self, config: MrtkPostConfig) -> str:
@@ -980,7 +1005,7 @@ class MrtkPostService:
             lines.append(f"stop_cmd       = {_s(srv.stop_cmd)}")
         lines.append("")
 
-        return "\n".join(lines)
+        return toml_extras.apply("\n".join(lines), config.extra_toml)
 
     async def run_mrtk_post(
         self,
@@ -1013,16 +1038,19 @@ class MrtkPostService:
                 cmd.extend(["-x", trace_level])
 
             if job.time_range:
-                if job.time_range.start_time:
-                    cmd.extend(["-ts", job.time_range.start_time])
-                if job.time_range.end_time:
-                    cmd.extend(["-te", job.time_range.end_time])
+                # -ts / -te take the date and the time as two arguments.
+                # A blank value (box ticked, picker cleared) means not set.
+                if (job.time_range.start_time or "").strip():
+                    cmd.extend(epoch_args("-ts", job.time_range.start_time))
+                if (job.time_range.end_time or "").strip():
+                    cmd.extend(epoch_args("-te", job.time_range.end_time))
                 if job.time_range.interval and job.time_range.interval > 0:
                     cmd.extend(["-ti", str(job.time_range.interval)])
 
-            # Stage compressed inputs that live on read-only mounts (/data,
-            # corrections). mrtk decompresses beside the source, which fails on
-            # a read-only FS, so copy those into a writable temp dir first.
+            # Stage every compressed input. mrtk decompresses beside the
+            # source and deletes the result afterwards: that fails on a
+            # read-only mount, and on /workspace it removes a same-named
+            # uncompressed file (#223). Copy them into a temp dir first.
             rover = job.input_files.rover_obs_file
             base = job.input_files.base_obs_file
             nav = job.input_files.nav_file
@@ -1086,14 +1114,20 @@ class MrtkPostService:
                 if buf.strip() and log_cb:
                     await log_cb(buf.decode(errors="replace").strip())
 
-            # Always drain both pipes, callbacks or not: an unread PIPE fills
-            # up and blocks mrtk, so process.wait() would never return.
-            await asyncio.gather(
-                read_stdout(process.stdout, log_callback),
-                read_stderr_with_progress(process.stderr, log_callback, progress_callback),
-            )
+            try:
+                # Always drain both pipes, callbacks or not: an unread PIPE fills
+                # up and blocks mrtk, so process.wait() would never return.
+                await asyncio.gather(
+                    read_stdout(process.stdout, log_callback),
+                    read_stderr_with_progress(process.stderr, log_callback, progress_callback),
+                )
 
-            await process.wait()
+                await process.wait()
+            except asyncio.CancelledError:
+                # Stopped (#234): end mrtk before the temp files go. Wait on
+                # the process, not on pipe EOF: a child of mrtk may hold them.
+                await asyncio.shield(_end_process(process, STOP_TIMEOUT))
+                raise
 
             if log_callback:
                 await log_callback(f"[INFO] Process finished with code {process.returncode}")

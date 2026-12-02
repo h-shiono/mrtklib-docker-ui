@@ -6,6 +6,107 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+First release without the `-alpha` suffix. The Docker image is also
+tagged `latest` and `0.5` from this release on.
+
+
+**Upgrade note: with Docker Compose the UI now answers on this computer
+only.** The port is published on `127.0.0.1:8080` instead of every network
+interface. If you open the UI from another machine, set `MRTK_BIND=0.0.0.0`
+in `.env`, and set `MRTK_AUTH_TOKEN` with it, or use an SSH tunnel or a
+reverse proxy; see [docs/deployment/security.md](docs/deployment/security.md). A container
+started with `docker run -p 8080:8000` is not changed by the upgrade and
+stays open on every interface; `-p 127.0.0.1:8080:8000` limits it.
+
+### Added
+- CLAS to RTCM3 takes a **Browser serial** input (#250): the browser opens
+  the receiver port on its own computer, sends the SBF to the pipeline and
+  writes the RTCM3 back to the port. The pipeline runs while the tab is open
+  and stops as a whole when it closes.
+- GPS / QZS frequency `auto` (#246), MRTKLIB v0.7.19's default: the pair
+  comes from the signals list (`l1+l5` for L5 without L2). New configurations
+  and imported TOML without the keys use it; saved ones keep their value.
+- Optional access token (#86): with `MRTK_AUTH_TOKEN` set, every API and
+  WebSocket route needs it. The UI shows a sign-in screen once per browser
+  (session cookie, 30 days) and a Sign out button in the header; scripts send
+  `Authorization: Bearer <token>`. `/api/health` stays open for the
+  container health check. Unset, the UI works as before, with no sign-in.
+- `docs/deployment/security.md`: who can reach the UI in each setup, the access
+  token, SSH tunnel, HTTPS behind a reverse proxy (Caddy example), and the
+  threat model.
+- `docs/reference/config-coverage.md` (#90): every TOML key the UI writes, the field
+  behind it, whether the form has a control for it, and which keys only one
+  of `mrtk post` / `mrtk run` reads. `scripts/gen_config_coverage.py`
+  regenerates it from the code and the MRTKLIB source.
+- Documentation site (#95) at <https://h-shiono.github.io/mrtklib-docker-ui/>
+  (MkDocs Material, built from `docs/` and published on every push to
+  `main`): install, data, serial devices, credentials, one page per screen,
+  security, bundled files, releases. The README now covers the
+  install and links there; development notes moved to `CONTRIBUTING.md`.
+  Also an upgrade guide (presets, imported TOML keys, results that change,
+  the MRTKLIB version policy) and the supported receivers and correction
+  services, with what has been checked on real hardware, and three task
+  guides (real-time with open correction services, receiver configuration
+  and stream serving, evaluating a post-processing result).
+- Header status (#202): the API state is checked every 5 s (`API: LOST` when
+  the server stops answering), and a dot beside each screen shows a process
+  starting, running or stopping there. Real-time start / stop failures, an
+  abnormal exit and a Post-processing failure show their cause on the screen.
+- Post-processing **Stop** ends `mrtk post` on the server (#234); before, it
+  only reset the page while the run went on. The output written so far stays.
+  A second run is refused while one is going, and a reloaded page follows the
+  running one.
+- Imported TOML keeps the keys the form has no field for (#230). They reach
+  export, presets and the TOML passed to `mrtk`, and the TOML Preview lists
+  them. `[streams]` is never kept, and Real-time drops `[console] passwd`.
+
+### Changed
+- MRTKLIB pinned to v0.7.19 (#239), from 0.7.17. New TOML keys
+  `[rejection] code_innovation` and `[kalman_filter.measurement_error]
+  semicodeless_code_factor` have no form field but survive import → export;
+  the `.conf` import reads them and `pos2-rejphase`. Results change: CLAS in
+  Real-time (same observation slots as Post-processing), VRS-RTK frequency
+  selection per system, the SNR mask on the CLAS paths, kinematic RTK, PPP
+  satellite antenna, Galileo HAS, and GPS / QZS L5 in the RTCM3 from CLAS to
+  RTCM3. `docs/deployment/upgrade.md` lists what to check.
+- Settings are read-only while their process runs (#203): the Real-time and
+  Post-processing configuration (preset load, import and the Config
+  Assistant too), and a running stream's input and outputs in Streams.
+- User presets are saved as MRTKLIB TOML, the `export-conf` output (#230).
+- `docker-compose.yml` publishes the port on `${MRTK_BIND:-127.0.0.1}`
+  (#86). The README's `docker run` example uses `-p 127.0.0.1:8080:8000`.
+- The server log says at startup whether an access token is in use.
+- Options that only one of `mrtk post` / `mrtk run` reads are disabled in the
+  other mode, with a note (#90). Post-processing only: Filter Type, EOP,
+  Station Position File, Trace File, output Options, Static Solution and the
+  RINEX options. Real-time only: base Max Avg Epochs and Init Reset, Temp
+  Directory and Command Files. The Server section is shown in Real-time only.
+
+### Fixed
+- A user preset loaded as the default settings (#230): Save wrote the form's
+  internal state, which Load did not read. Those older files now load as
+  saved; save them again to write them as TOML.
+- Post Processing deleted an uncompressed file under `/workspace` that sat
+  next to the compressed input (#223). Running `X.26o.gz` (or `X.26d`,
+  `X.crx`) made `mrtk` write `X.26o` beside it, overwriting the user's own
+  copy, and remove it afterwards, so the next run on `X.26o` failed with
+  "Rover observation file not found". Compressed inputs are now staged in a
+  temporary directory wherever they are, as they already were on `/data`.
+- Real-time: the base station's Max Avg Epochs and Init Reset never reached
+  `mrtk run` (#90); it always used 0 (average without limit) and off. They
+  apply when the base position is the average of single solutions. A value
+  set before this release now takes effect, so check them before a run.
+- Time Range in Post Processing and the RINEX Converter (#224). The start,
+  end and RTCM reference times were passed to `mrtk` as one argument each,
+  but `mrtk` reads the date and the time as two. With start and end set,
+  the start's time of day and the end were ignored: a one-day file was
+  processed from 00:00 to its last epoch. With only one of them set, Post
+  Processing lost the rover file, wrote no solution and still reported
+  success. A malformed time is now refused before the job starts, and a
+  ticked Time Start / End with no date means not set.
+
 ## [0.4.9-alpha] - 2026-11-20
 
 No configuration change is needed to upgrade from 0.4.8-alpha. Stream Relay

@@ -28,6 +28,7 @@ import {
   webSerialAvailable,
 } from '../utils/webSerial';
 import { mergeMessageRows } from '../utils/streamMessages';
+import { useUnmounted } from './useUnmounted';
 
 /** Same cap as the backend history (HISTORY_EPOCHS, 1 Hz → one hour). */
 const MAX_EPOCHS = 3600;
@@ -113,6 +114,7 @@ export function useMonitorStream(id: MonitorStreamId, wsOpen: boolean) {
   // The serial port this page opened for a browser input. It runs on its own:
   // leaving the page keeps it sending until the session ends.
   const serialRef = useRef<BrowserSerialSession | null>(null);
+  const unmounted = useUnmounted(() => void serialRef.current?.close());
 
   const clearData = useCallback(() => {
     setEpochs([]);
@@ -206,6 +208,10 @@ export function useMonitorStream(id: MonitorStreamId, wsOpen: boolean) {
         input: serial ? { type: 'browser', path: serial.label } : startInput,
         file_speed: isFile && pacing && Number(fileSpeed) > 0 ? Number(fileSpeed) : null,
       });
+      if (serial && unmounted.current) {
+        void serial.close();  // signed out while starting
+        return;
+      }
       if (serial) {
         serialRef.current = serial;
         serial.attach(streamMonitorApi.ingestUrl(id, st.started_at ?? ''));

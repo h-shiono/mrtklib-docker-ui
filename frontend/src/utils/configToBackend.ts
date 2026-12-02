@@ -3,6 +3,7 @@
  * snake_case dict for API calls.
  */
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
+import { unownedExtras } from './tomlImport';
 
 export function configToBackend(config: MrtkPostConfig): Record<string, unknown> {
   const p = config.positioning;
@@ -167,6 +168,8 @@ export function configToBackend(config: MrtkPostConfig): Record<string, unknown>
         antenna_type_enabled: ant.base.antennaTypeEnabled,
         antenna_type: ant.base.antennaType,
         antenna_delta: ant.base.antennaDelta,
+        max_average_epochs: ant.base.maxAverageEpochs,
+        init_reset: ant.base.initReset,
       },
     },
     output: {
@@ -253,5 +256,7 @@ export function configToBackend(config: MrtkPostConfig): Record<string, unknown>
       start_cmd: config.server.startCmd ?? '',
       stop_cmd: config.server.stopCmd ?? '',
     },
+    // Only keys the form still does not read (#230).
+    extra_toml: unownedExtras(config.extraToml),
   };
 }

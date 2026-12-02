@@ -37,10 +37,17 @@ import { ResultViewer } from './components/viewer';
 import { ConsoleFrame } from './components/ConsoleFrame';
 import { RealTimeProcessing, type RtLiveStatus } from './components/RealTimeProcessing';
 import { qualityColor, qualityLabel, qualityTextColor } from './utils/quality';
-import { STATUS_COLOR } from './utils/status';
+import { liveState, STATUS_COLOR, type LiveState } from './utils/status';
+import { LiveDot } from './components/common/LiveDot';
+import { FailureCause } from './components/common/FailureCause';
+import { lastErrorLine } from './utils/logSeverity';
+import { useApiHealth } from './hooks/useApiHealth';
+import { useReportLive } from './hooks/useReportLive';
 import { StatusBadge } from './components/common/StatusBadge';
+import { ConfigFieldset, LockedNotice } from './components/common/ConfigLock';
 import { ConversionPanel, type ConvertTool } from './components/ConversionPanel';
 import { StreamPathHelp } from './components/StreamPathHelp';
+import { SignOutButton } from './components/SignOutButton';
 import { ClasPipelinePanel } from './components/ClasPipelinePanel';
 import { StreamMonitorPanel } from './components/StreamMonitorPanel';
 import { MaskedPathInput } from './components/common/MaskedPathInput';
@@ -53,6 +60,7 @@ import { configToBackend } from './utils/configToBackend';
 import { ObsViewerModal } from './components/obsViewer';
 import type { ProcessStatus } from './components';
 import { useWebSocket } from './hooks';
+import { useUnmounted } from './hooks/useUnmounted';
 import type { LogMessage } from './hooks';
 import * as mrtkRelayApi from './api/mrtkRelay';
 import * as mrtkPostApi from './api/mrtkPost';
@@ -100,6 +108,8 @@ interface PostProcessingRightPanelProps {
     ratio: number | null;
   } | null;
   logLines: string[];
+  /** Why the run failed, when known (#202). */
+  failure: string | null;
   outputFile: string;
   /** The config writes the CLAS L6 source into the GGA station id. */
   clasSource: boolean;
@@ -112,6 +122,7 @@ function PostProcessingRightPanel({
   processStatus,
   progress,
   logLines,
+  failure,
   outputFile,
   clasSource,
 }: PostProcessingRightPanelProps) {
@@ -132,7 +143,8 @@ function PostProcessingRightPanel({
   // Auto-refresh chart when processing completes
   if (prevStatus !== processStatus) {
     setPrevStatus(processStatus);
-    if (prevStatus === 'running' && processStatus === 'success') {
+    // Also after a Stop: the partial output is worth a look.
+    if (processStatus === 'success' || (prevStatus === 'stopping' && processStatus === 'stopped')) {
       setRefreshKey((k) => k + 1);
     }
   }
@@ -191,11 +203,34 @@ function PostProcessingRightPanel({
       );
     }
 
-    if (processStatus === 'error') {
+    if (processStatus === 'stopping') {
       return (
         <Group justify="center" px="sm" py={6}>
-          <StatusBadge tone="error">Error</StatusBadge>
-          <Text size="xs" c="dimmed">Processing failed. Check console for details.</Text>
+          <Text size="xs" c="dimmed" fs="italic">Stopping mrtk post...</Text>
+        </Group>
+      );
+    }
+
+    if (processStatus === 'stopped') {
+      return (
+        <Group justify="center" px="sm" py={6} wrap="nowrap">
+          <div style={{ flexShrink: 0 }}>
+            <StatusBadge tone="off">Stopped</StatusBadge>
+          </div>
+          <Text size="xs" c="dimmed">Stopped by user; any output written so far is incomplete.</Text>
+        </Group>
+      );
+    }
+
+    if (processStatus === 'error') {
+      return (
+        <Group justify="center" px="sm" py={6} wrap="nowrap">
+          <div style={{ flexShrink: 0 }}>
+            <StatusBadge tone="error">Error</StatusBadge>
+          </div>
+          {failure
+            ? <FailureCause cause={failure} icon={false} />
+            : <Text size="xs" c="dimmed">Processing failed. Check console for details.</Text>}
         </Group>
       );
     }
@@ -290,7 +325,7 @@ function PostProcessingRightPanel({
             active={rightTab === 'console'}
             wrap
             severity
-            running={processStatus === 'running'}
+            running={processStatus === 'running' || processStatus === 'stopping'}
             startLabel="Execute"
             cap={500}
           />
@@ -454,14 +489,34 @@ function SolutionView({
   );
 }
 
-function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen = true, onToggleConfig }: { onNavigateToAiSettings?: () => void; aiConfigured?: boolean; configOpen?: boolean; onToggleConfig?: () => void }) {
+/** The cause of a failed `mrtk post` job from its status: the error the
+ *  backend caught, else the exit code. The generic "see logs" text is no cause. */
+function failureFromStatus(error: string | null | undefined, returnCode: number | null | undefined): string | null {
+  if (error && error !== 'Processing failed (see logs)') return error;
+  if (returnCode != null && returnCode !== 0) return `mrtk post exited with code ${returnCode}`;
+  return null;
+}
+
+/** Backend job status → page status. */
+const JOB_STATUS: Record<string, ProcessStatus> = {
+  running: 'running',
+  completed: 'success',
+  failed: 'error',
+  stopped: 'stopped',
+};
+
+function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen = true, onToggleConfig, onLiveChange }: { onNavigateToAiSettings?: () => void; aiConfigured?: boolean; configOpen?: boolean; onToggleConfig?: () => void; onLiveChange?: (state: LiveState | null) => void }) {
   const [roverFile, setRoverFile] = useState('/workspace/rover.obs');
   const [baseFile, setBaseFile] = useState('');
   const [navFile, setNavFile] = useState('/workspace/nav.nav');
   const [correctionFiles, setCorrectionFiles] = useState<string[]>(['', '']);
   const [outputFile, setOutputFile] = useState('/workspace/output.pos');
   const [processStatus, setProcessStatus] = useState<ProcessStatus>('idle');
+  useReportLive(onLiveChange, [processStatus]);
   const [logLines, setLogLines] = useState<string[]>([]);
+  // Why the last run failed, as the backend reported it (#202).
+  const [failureReported, setFailure] = useState<string | null>(null);
+  const failure = processStatus === 'error' ? failureReported ?? lastErrorLine(logLines) : null;
   const [config, setConfig] = useState<MrtkPostConfig>(DEFAULT_MRTK_POST_CONFIG);
 
   // Modes that require a base station
@@ -472,6 +527,9 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  // Output of a job followed after a reload: the form shows its defaults, not
+  // that job's settings, so the result panel reads the job's own file.
+  const [adoptedOutput, setAdoptedOutput] = useState<string | null>(null);
   const [qcModalOpened, setQcModalOpened] = useState(false);
   const [progress, setProgress] = useState<{
     epoch: string;
@@ -503,14 +561,12 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
           });
         }
         if (message.type === 'status' && message.status) {
-          // Map backend status to UI status
-          const statusMap: Record<string, ProcessStatus> = {
-            running: 'running',
-            completed: 'success',
-            failed: 'error',
-          };
-          const newStatus = statusMap[message.status] || 'idle';
-          setProcessStatus(newStatus);
+          const newStatus = JOB_STATUS[message.status] || 'idle';
+          // A late 'running' must not undo a Stop the backend has not confirmed.
+          setProcessStatus((prev) => (prev === 'stopping' && newStatus === 'running' ? prev : newStatus));
+          if (newStatus === 'error') {
+            setFailure(failureFromStatus(message.details?.error, message.details?.return_code));
+          }
           if (newStatus !== 'running') {
             setIsLoading(false);
           }
@@ -551,12 +607,14 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
 
     setIsLoading(true);
     setError(null);
+    setFailure(null);
     setLogLines([]);
     setProgress(null);
     // Forget the previous job first: until the new id arrives, the status
     // poll must not run against the old one (its 404 would end this run).
     jobIdRef.current = null;
     setJobId(null);
+    setAdoptedOutput(null);
     setProcessStatus('running');
 
     try {
@@ -589,10 +647,13 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
       jobIdRef.current = response.job_id;
       setJobId(response.job_id);
       setLogLines((prev) => [...prev, `[INFO] Job started: ${response.job_id}`]);
+      // Stop needs the job id; from here on it can be sent.
+      setIsLoading(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to start processing';
       setError(message);
       setLogLines((prev) => [...prev, `[ERROR] ${message}`]);
+      setFailure(message);
       setProcessStatus('error');
       setIsLoading(false);
     }
@@ -601,7 +662,7 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
   // Polling fallback: check job status via REST API when running.
   // This catches completion even if WebSocket messages are missed.
   useEffect(() => {
-    if (processStatus !== 'running' || !jobId) return;
+    if ((processStatus !== 'running' && processStatus !== 'stopping') || !jobId) return;
     // Responses that arrive after this effect was cleaned up (job changed or
     // finished) belong to an old poll and must not touch the current run.
     let cancelled = false;
@@ -624,17 +685,20 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
         if (!res.ok) return;
         const data = await res.json();
         if (cancelled) return;
-        if (data.status === 'completed' || data.status === 'failed') {
-          const statusMap: Record<string, ProcessStatus> = {
-            completed: 'success',
-            failed: 'error',
-          };
-          setProcessStatus(statusMap[data.status] || 'idle');
+        if (data.status === 'stopped') {
+          setProcessStatus('stopped');
+          setIsLoading(false);
+        } else if (data.status === 'completed' || data.status === 'failed') {
+          setProcessStatus(JOB_STATUS[data.status] || 'idle');
           setIsLoading(false);
           if (data.status === 'completed') {
             setLogLines((prev) => [...prev, `[INFO] Processing completed (return code: ${data.return_code ?? 0})`]);
           } else {
             setLogLines((prev) => [...prev, `[ERROR] Processing failed: ${data.error_message || 'see logs'}`]);
+            // The WebSocket status may have been missed: keep its cause if it came.
+            setFailure((prev) => prev ?? failureFromStatus(
+              data.return_code == null ? data.error_message : undefined, data.return_code,
+            ));
           }
         }
       } catch {
@@ -648,11 +712,58 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
     };
   }, [processStatus, jobId]);
 
-  const handleStop = () => {
-    setProcessStatus('idle');
-    jobIdRef.current = null;
-    setLogLines((prev) => [...prev, '[INFO] Process stopped by user']);
-    setIsLoading(false);
+  // After a page reload, follow the job the server is still running, so the
+  // screen shows it and Stop can end it (#234).
+  useEffect(() => {
+    let cancelled = false;
+    mrtkPostApi.getActiveJob().then((job) => {
+      if (cancelled || !job || jobIdRef.current) return;
+      jobIdRef.current = job.job_id;
+      setJobId(job.job_id);
+      setAdoptedOutput(job.output_file ?? null);
+      setProcessStatus('running');
+      setLogLines((prev) => [
+        ...prev,
+        `[INFO] Following ${job.job_id}, already running on the server` +
+          `${job.output_file ? ` (output ${job.output_file})` : ''}; earlier log lines are not shown.`,
+      ]);
+    }).catch(() => {
+      // No API: the health check reports it.
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Stop asks the backend to end mrtk post and stays 'stopping' (locked,
+  // header dot) until it confirms (#234).
+  const handleStop = async () => {
+    const id = jobIdRef.current;
+    if (!id) return;
+    setProcessStatus('stopping');
+    setLogLines((prev) => [...prev, '[INFO] Stopping mrtk post...']);
+    try {
+      const result = await mrtkPostApi.stopMrtkPost(id);
+      if (jobIdRef.current !== id) return;
+      if (result === null) {
+        setProcessStatus('idle');
+        setLogLines((prev) => [
+          ...prev,
+          '[WARN] Job status is no longer available on the server (restarted or expired); check the output file.',
+        ]);
+        return;
+      }
+      // 'running' = still stopping: the WebSocket and the poll bring the end.
+      if (result.status === 'running') return;
+      setProcessStatus(JOB_STATUS[result.status] || 'idle');
+      if (result.status === 'failed') {
+        setFailure((prev) => prev ?? failureFromStatus(result.error_message, result.return_code));
+      }
+    } catch (err) {
+      if (jobIdRef.current !== id) return;
+      const message = err instanceof Error ? err.message : 'Failed to stop processing';
+      setError(`Stop failed: ${message}`);
+      setLogLines((prev) => [...prev, `[ERROR] Stop failed: ${message}`]);
+      setProcessStatus((prev) => (prev === 'stopping' ? 'running' : prev));
+    }
   };
 
   return (
@@ -675,7 +786,11 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
             correctionFiles={correctionFiles}
             onCorrectionFilesChange={setCorrectionFiles}
             outputFile={outputFile}
-            onOutputFileChange={setOutputFile}
+            onOutputFileChange={(path) => {
+              // A path the user sets replaces the followed job's file.
+              setAdoptedOutput(null);
+              setOutputFile(path);
+            }}
             needsBase={needsBase}
             processStatus={processStatus}
             isLoading={isLoading}
@@ -700,7 +815,8 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
           processStatus={processStatus}
           progress={progress}
           logLines={logLines}
-          outputFile={outputFile}
+          failure={failure}
+          outputFile={adoptedOutput ?? outputFile}
           clasSource={config.positioning.positioningMode === 'ppp-rtk' && config.output.clasNmeaSourceId}
         />
       }
@@ -857,11 +973,12 @@ function hasMaskedPassword(stream: RelayStream): boolean {
   return [stream.input, ...stream.outputs].some((c) => /^[^:@/]*:\*\*\*@/.test(c.path));
 }
 
-function MultiStreamPanel() {
+function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState | null) => void }) {
   const [streams, setStreams] = useState<RelayStream[]>(() => [newRelayStream('Stream 1')]);
   const [selectedStreamId, setActiveStreamId] = useState<string>(streams[0].id);
   // Adopting relays may replace the selected stream; fall back to the first
   const activeStreamId = streams.some((s) => s.id === selectedStreamId) ? selectedStreamId : streams[0].id;
+  useReportLive(onLiveChange, streams.map((s) => s.status));
   const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
 
   // When this page last started or stopped each relay, or saw it stop over
@@ -873,6 +990,7 @@ function MultiStreamPanel() {
   // Serial ports this page opened for Browser serial streams, by card id.
   // Each runs on its own: leaving the page keeps it sending until it stops.
   const serialRef = useRef<Map<string, BrowserSerialSession>>(new Map());
+  const unmounted = useUnmounted(() => serialRef.current.forEach((s) => void s.close()));
 
   // Keep processMapRef in sync
   useEffect(() => {
@@ -993,6 +1111,10 @@ function MultiStreamPanel() {
         name: stream.name,
         ...(serial ? { browser_input: serial.label } : {}),
       });
+      if (serial && unmounted.current) {
+        void serial.close();  // signed out while starting: the relay stops when no page attaches
+        return;
+      }
       if (serial) {
         serialRef.current.set(id, serial);
         serial.attach(mrtkRelayApi.browserIngestUrl(result.id, result.browser_token ?? ''));
@@ -1103,6 +1225,8 @@ function MultiStreamPanel() {
   };
 
   const runningCount = streams.filter((s) => s.status === 'running').length;
+  // Read-only while the relay runs or a start / stop is in flight (#203).
+  const relayLocked = (s: RelayStream) => s.status === 'running' || loadingIds.has(s.id);
 
   return (
     <Grid gutter="md" overflow="hidden" h={{ base: 'auto', md: '100%' }} styles={{ inner: { height: 'calc(100% + var(--mantine-spacing-md))' } }}>
@@ -1174,7 +1298,10 @@ function MultiStreamPanel() {
                       }}
                     />
 
-
+                    {/* A running relay keeps the paths it started with (#203). */}
+                    {relayLocked(stream) && <LockedNotice />}
+                    <ConfigFieldset locked={relayLocked(stream)}>
+                    <Stack gap="xs">
                     {/* Input */}
                     <FormRow label={<Group gap={4} wrap="nowrap">Input<StreamPathHelp /></Group>}>
                       <Group gap={FORM_LABEL_GAP} wrap="nowrap">
@@ -1241,6 +1368,8 @@ function MultiStreamPanel() {
                         ))}
                       </Stack>
                     </FormRow>
+                    </Stack>
+                    </ConfigFieldset>
                   </Stack>
                 </Card>
               ))}
@@ -1270,7 +1399,10 @@ function MultiStreamPanel() {
   );
 }
 
-function StreamRelayView() {
+function StreamRelayView({ onRelayLive, onClasLive }: {
+  onRelayLive?: (state: LiveState | null) => void;
+  onClasLive?: (state: LiveState | null) => void;
+}) {
   const [mode, setMode] = useState<string | null>('multi-stream');
   return (
     <Stack gap="sm" h={SCREEN_HEIGHT}>
@@ -1281,17 +1413,17 @@ function StreamRelayView() {
         </Tabs.List>
       </Tabs>
       <div style={{ display: mode === 'multi-stream' ? undefined : 'none', flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <MultiStreamPanel />
+        <MultiStreamPanel onLiveChange={onRelayLive} />
       </div>
       <div style={{ display: mode === 'clas' ? undefined : 'none', flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <ClasPipelinePanel />
+        <ClasPipelinePanel onLiveChange={onClasLive} />
       </div>
     </Stack>
   );
 }
 
-function RealTimePanel({ onNavigateToAiSettings, aiConfigured, configOpen, onToggleConfig, onLiveStatus }: { onNavigateToAiSettings?: () => void; aiConfigured?: boolean; configOpen?: boolean; onToggleConfig?: () => void; onLiveStatus?: (s: RtLiveStatus | null) => void }) {
-  return <RealTimeProcessing onNavigateToAiSettings={onNavigateToAiSettings} aiConfigured={aiConfigured} configOpen={configOpen} onToggleConfig={onToggleConfig} onLiveStatus={onLiveStatus} />;
+function RealTimePanel({ onNavigateToAiSettings, aiConfigured, configOpen, onToggleConfig, onLiveStatus, onLiveChange }: { onNavigateToAiSettings?: () => void; aiConfigured?: boolean; configOpen?: boolean; onToggleConfig?: () => void; onLiveStatus?: (s: RtLiveStatus | null) => void; onLiveChange?: (state: LiveState | null) => void }) {
+  return <RealTimeProcessing onNavigateToAiSettings={onNavigateToAiSettings} aiConfigured={aiConfigured} configOpen={configOpen} onToggleConfig={onToggleConfig} onLiveStatus={onLiveStatus} onLiveChange={onLiveChange} />;
 }
 
 // ConversionPanel is now imported from ./components/ConversionPanel
@@ -1311,6 +1443,26 @@ const SECONDARY_VIEWS = [
   { value: 'stream-monitor', label: 'Monitor' },
   { value: 'tools', label: 'Tools' },
 ] as const;
+
+/** What reports a live process to the header (#202). Conversion is not
+ *  reported: App holds its busy state already. */
+type LiveSource = 'rt' | 'pp' | 'relay' | 'clas' | 'monitor' | 'conversion';
+type ReportedSource = Exclude<LiveSource, 'conversion'>;
+const NO_LIVE: Record<ReportedSource, LiveState | null> = {
+  rt: null, pp: null, relay: null, clas: null, monitor: null,
+};
+/** The header item each source's dot appears on. */
+const LIVE_SOURCES: Record<string, LiveSource[]> = {
+  'realtime': ['rt'],
+  'post-processing': ['pp'],
+  'stream-relay': ['relay', 'clas'],
+  'stream-monitor': ['monitor'],
+  'tools': ['conversion'],
+};
+/** Header item names, for the dot's label. */
+const VIEW_NAME: Record<string, string> = Object.fromEntries(
+  [...PRIMARY_MODES, ...SECONDARY_VIEWS].map((v) => [v.value, v.label]),
+);
 
 
 /** Bottom status bar (console redesign Phase 2/4). Shows live RT solution
@@ -1363,7 +1515,6 @@ function App() {
   const toggleConfig = useCallback(() => setConfigOpen((o) => !o), []);
   const [rtStatus, setRtStatus] = useState<RtLiveStatus | null>(null);
   const handleRtStatus = useCallback((s: RtLiveStatus | null) => setRtStatus(s), []);
-  const [healthStatus, setHealthStatus] = useState<'loading' | 'ok' | 'error'>('loading');
   const [mrtkVersion, setMrtkVersion] = useState<string>('');
   const [selectedTool, setSelectedToolState] = useState('convbin');
   // The converter on screen. The panel stays mounted while another tool is
@@ -1381,6 +1532,35 @@ function App() {
   }
   const showConversion = isConverter(selectedTool);
 
+  const apiHealth = useApiHealth();
+  // Live processes per source, for the header dots (#202).
+  const [reported, setLive] = useState<Record<ReportedSource, LiveState | null>>(NO_LIVE);
+  const reportLive = useMemo(() => {
+    const setter = (source: ReportedSource) => (state: LiveState | null) =>
+      setLive((prev) => (prev[source] === state ? prev : { ...prev, [source]: state }));
+    return {
+      rt: setter('rt'), pp: setter('pp'), relay: setter('relay'),
+      clas: setter('clas'), monitor: setter('monitor'),
+    };
+  }, []);
+  const live: Record<LiveSource, LiveState | null> = { ...reported, conversion: conversionBusy ? 'running' : null };
+  // With the API lost, what the panels last heard is stale: no dot then.
+  const liveOf = (view: string): LiveState | null =>
+    apiHealth === 'ok'
+      ? liveState(LIVE_SOURCES[view]?.map((src) => live[src]) ?? [])
+      : null;
+  // Mantine keeps an empty section's margin: no section without a dot.
+  const mobileDot = (view: string) => {
+    const state = liveOf(view);
+    return state ? <LiveDot name={VIEW_NAME[view]} live={state} /> : undefined;
+  };
+  const headerLabel = (view: string) => (
+    <>
+      {VIEW_NAME[view]}
+      <LiveDot name={VIEW_NAME[view]} live={liveOf(view)} />
+    </>
+  );
+
   // Lifted AI configuration state — shared across sidebar, PP, RT, and settings panel
   const [aiConfigured, setAiConfigured] = useState(false);
   const refreshAiConfigured = useCallback(() => {
@@ -1394,16 +1574,6 @@ function App() {
   }, [refreshAiConfigured]);
 
   useEffect(() => {
-    // Check API health
-    fetch('/api/health')
-      .then((res) => res.json())
-      .then((data) => {
-        setHealthStatus(data.status === 'ok' ? 'ok' : 'error');
-      })
-      .catch(() => {
-        setHealthStatus('error');
-      });
-
     // Get MRTKLIB version (from git tag)
     fetch('/api/mrtklib/version')
       .then((res) => res.json())
@@ -1437,7 +1607,7 @@ function App() {
               visibleFrom="sm"
               value={primaryMode}
               onChange={setActiveTab}
-              data={PRIMARY_MODES as unknown as { value: string; label: string }[]}
+              data={PRIMARY_MODES.map((m) => ({ value: m.value, label: headerLabel(m.value) }))}
               styles={{ label: { fontWeight: 600, paddingLeft: 15, paddingRight: 15 } }}
             />
           </Group>
@@ -1456,20 +1626,18 @@ function App() {
                     onClick={() => setActiveTab(v.value)}
                     style={{ whiteSpace: 'nowrap' }}
                   >
-                    {v.label}
+                    {headerLabel(v.value)}
                   </Button>
                 );
               })}
             </Group>
-            <Badge
-              color={STATUS_COLOR[healthStatus === 'ok' ? 'ok' : healthStatus === 'error' ? 'error' : 'off']}
-              variant="dot"
-              size="lg"
-              visibleFrom="sm"
-            >
-              API: {healthStatus.toUpperCase()}
-            </Badge>
+            <Box visibleFrom="sm">
+              <StatusBadge size="lg" tone={apiHealth === 'ok' ? 'ok' : apiHealth === 'lost' ? 'error' : 'off'}>
+                API: {apiHealth.toUpperCase()}
+              </StatusBadge>
+            </Box>
             <ColorSchemeToggle />
+            <SignOutButton />
           </Group>
         </Group>
       </AppShell.Header>
@@ -1484,26 +1652,26 @@ function App() {
           mb="md"
         >
           <Tabs.List grow>
-            <Tabs.Tab value="post-processing">Post</Tabs.Tab>
-            <Tabs.Tab value="realtime">RT</Tabs.Tab>
-            <Tabs.Tab value="stream-relay">Streams</Tabs.Tab>
-            <Tabs.Tab value="stream-monitor">Monitor</Tabs.Tab>
-            <Tabs.Tab value="tools">Tools</Tabs.Tab>
+            <Tabs.Tab value="post-processing" rightSection={mobileDot('post-processing')}>Post</Tabs.Tab>
+            <Tabs.Tab value="realtime" rightSection={mobileDot('realtime')}>RT</Tabs.Tab>
+            <Tabs.Tab value="stream-relay" rightSection={mobileDot('stream-relay')}>Streams</Tabs.Tab>
+            <Tabs.Tab value="stream-monitor" rightSection={mobileDot('stream-monitor')}>Monitor</Tabs.Tab>
+            <Tabs.Tab value="tools" rightSection={mobileDot('tools')}>Tools</Tabs.Tab>
           </Tabs.List>
         </Tabs>
 
         {/* Tab Content - keep all panels mounted to preserve state */}
         <div style={{ display: activeTab === 'post-processing' ? undefined : 'none' }}>
-          <PostProcessingPanel aiConfigured={aiConfigured} onNavigateToAiSettings={() => { setActiveTab('tools'); setSelectedTool('ai-settings'); }} configOpen={configOpen} onToggleConfig={toggleConfig} />
+          <PostProcessingPanel aiConfigured={aiConfigured} onNavigateToAiSettings={() => { setActiveTab('tools'); setSelectedTool('ai-settings'); }} configOpen={configOpen} onToggleConfig={toggleConfig} onLiveChange={reportLive.pp} />
         </div>
         <div style={{ display: activeTab === 'realtime' ? undefined : 'none' }}>
-          <RealTimePanel aiConfigured={aiConfigured} onNavigateToAiSettings={() => { setActiveTab('tools'); setSelectedTool('ai-settings'); }} configOpen={configOpen} onToggleConfig={toggleConfig} onLiveStatus={handleRtStatus} />
+          <RealTimePanel aiConfigured={aiConfigured} onNavigateToAiSettings={() => { setActiveTab('tools'); setSelectedTool('ai-settings'); }} configOpen={configOpen} onToggleConfig={toggleConfig} onLiveStatus={handleRtStatus} onLiveChange={reportLive.rt} />
         </div>
         <div style={{ display: activeTab === 'stream-relay' ? undefined : 'none' }}>
-          <StreamRelayView />
+          <StreamRelayView onRelayLive={reportLive.relay} onClasLive={reportLive.clas} />
         </div>
         <div style={{ display: activeTab === 'stream-monitor' ? undefined : 'none' }}>
-          <StreamMonitorPanel configOpen={configOpen} onToggleConfig={toggleConfig} />
+          <StreamMonitorPanel configOpen={configOpen} onToggleConfig={toggleConfig} onLiveChange={reportLive.monitor} />
         </div>
         <div style={{ display: activeTab === 'tools' ? 'flex' : 'none', width: '100%', height: SCREEN_HEIGHT, overflow: 'hidden', border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)', background: 'var(--mantine-color-default)' }}>
           <div style={{ width: 160, flexShrink: 0, borderRight: '1px solid var(--mantine-color-default-border)', overflowY: 'auto' }}>

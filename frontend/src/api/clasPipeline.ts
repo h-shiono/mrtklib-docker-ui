@@ -28,12 +28,16 @@ export interface PipelineStatus {
   bridge_port: number | null;
   /** Further relay outputs, as written (a file output may be numbered). */
   outputs?: string[];
+  /** Browser serial: what this page shows the ingest socket (start only). */
+  browser_token?: string | null;
 }
 
 export interface PipelineStartRequest {
   receiver_id: string;
-  input_device: string;
-  input_baud: number;
+  input_device?: string;
+  input_baud?: number;
+  /** Browser serial (#250): the port's label; the page then feeds the ingest socket. */
+  browser_input?: string;
   bridge_port?: number;
   /** Further relay outputs after the bridge, as mrtk relay stream arguments. */
   outputs?: string[];

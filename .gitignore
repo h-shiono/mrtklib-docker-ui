@@ -24,6 +24,9 @@ frontend/dist/
 .claude/
 tasks/
 
+# Local settings and secrets (MRTK_AUTH_TOKEN, download credentials)
+.env
+
 # Docker mounts
 workspace/
 data/
@@ -36,3 +39,6 @@ tests/localdata/
 
 # Local vendor reference manuals (receiver docs): never commit third-party PDFs
 refs/
+
+# MkDocs build output
+/site/

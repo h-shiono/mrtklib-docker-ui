@@ -7,11 +7,11 @@ running in a Docker container. Users access GNSS post-processing,
 real-time positioning, stream relay (incl. CLAS to RTCM3), RINEX
 conversion, and data tools from a browser without compiling anything.
 
-- **MRTKLIB version:** 0.7.17 (pinned in `.mrtklib-version`)
+- **MRTKLIB version:** 0.7.19 (pinned in `.mrtklib-version`)
 - **Unified binary:** `mrtk` with subcommands (`post`, `run`, `relay`,
   `convert`, `ssr2obs`, `ssr2osr`, `bias`, `dump`, `cssr2rtcm3`,
   `l6extract`)
-- **UI version:** v0.4.9-alpha (next: v0.5.0 — drops the alpha suffix)
+- **UI version:** v0.5.0 (the first release without the alpha suffix)
 
 ## Tech Stack
 
@@ -19,7 +19,8 @@ conversion, and data tools from a browser without compiling anything.
 - Python 3.11+, FastAPI, Pydantic v2
 - `asyncio.subprocess` for spawning `mrtk` processes
 - WebSocket for real-time log/status streaming
-- `tomllib` (stdlib) for TOML parsing; `tomli_w` for writing
+- `tomllib` (stdlib) for TOML parsing; TOML is written by hand
+  (`generate_conf_file`, `services/toml_extras.py`)
 - `uv` for dependency management (src layout)
 
 ### Frontend
@@ -34,7 +35,10 @@ conversion, and data tools from a browser without compiling anything.
 ### Deployment
 - Multi-stage Docker build (CMake → Node → uv → runtime)
 - Two volumes: `/workspace` (rw), `/data` (ro)
-- Single container, same-origin (port 8080)
+- Single container, same-origin (port 8080, published on `127.0.0.1`
+  unless `MRTK_BIND` says otherwise)
+- Optional access token `MRTK_AUTH_TOKEN` (`auth.py`); see
+  `docs/deployment/security.md` for the threat model
 
 ## Directory Structure
 ```
@@ -45,12 +49,13 @@ mrtklib-docker-ui/
 │   └── lessons.md     # Accumulated patterns (read before coding)
 ├── src/mrtklib_web_ui/
 │   ├── main.py        # FastAPI entry point
+│   ├── auth.py        # Optional access token (middleware + /api/auth)
 │   ├── paths.py       # ALLOWED_ROOTS / path checks
 │   ├── api/           # Routers: mrtk_post, mrtk_run, mrtk_relay,
 │   │                  #   clas_pipeline, convert, downloader, presets,
 │   │                  #   files, config, ai, obs_qc
 │   └── services/      # Business logic per feature
-├── tests/             # pytest (backend)
+├── tests/             # pytest (backend); fixtures/ shared with Vitest
 ├── frontend/src/
 │   ├── App.tsx        # Shell, header mode switch, PP panel
 │   ├── components/
@@ -64,6 +69,10 @@ mrtklib-docker-ui/
 │   ├── types/         # MrtkPostConfig etc.
 │   ├── theme.ts       # Mantine theme + cssVariablesResolver
 │   └── utils/         # gnssTime, configToBackend, tomlImport, ...
+├── docs/              # Documentation site source (MkDocs Material,
+│                      #   mkdocs.yml; published from main by docs.yml)
+├── mkdocs.yml
+├── CONTRIBUTING.md    # Dev setup, architecture, releases and images
 ├── docker/Dockerfile
 ├── docker-compose.yml
 └── .env.example
@@ -107,13 +116,23 @@ opens the MRTKLIB reference docs at the correct anchor:
 SECTION_ANCHORS map lives in `frontend/src/components/ProcessingConfigTabs.tsx`.
 
 ### TOML I/O — lossless round-trip
-The full parsed TOML dict is stored in `rawConfig` state alongside
-form state. On export, form values take precedence but keys with no
-corresponding form field are preserved from `rawConfig`.
-This ensures unknown/future keys survive import → export cycles.
+`tomlToConfig` records which keys it reads; the keys it does not read go to
+`config.extraToml` (always set, so a new import replaces the old extras).
+`configToBackend` sends them as `extra_toml`, and `generate_conf_file` merges
+them under the generated TOML (`services/toml_extras.py`): generated keys
+win, and with no extras the output is unchanged. So unknown/future keys
+survive import → export, presets, and the TOML passed to `mrtk`.
+A key the form reads is owned by the form and never comes from `extraToml`,
+even in a mode that does not write it. `[streams]` is never kept, and RT
+drops `[console] passwd`. The TOML Preview lists the kept keys
+(`tomlExtrasPreview.ts`), credentials masked. Loading a TOML (import,
+preset, Assistant) keeps the settings a TOML does not carry: the PP time
+range and the trace level (`keepNotInToml`).
 
 ### Preset storage
-Presets saved to `/workspace/presets/{mode}/` as `.toml` files.
+Presets saved to `/workspace/presets/{mode}/` as `.toml` files: the
+generated MRTKLIB TOML (`export-conf` output). Presets saved before #230
+hold the camelCase form state; `tomlToConfig` reads both.
 Backend endpoints: `GET/POST/PUT/DELETE /api/presets/{mode}/{id}`.
 PP and RT presets are namespaced independently.
 
@@ -121,6 +140,15 @@ PP and RT presets are namespaced independently.
 1. `~/.netrc` mount — `/home/mrtk/.netrc` in the container (highest)
 2. `EARTHDATA_USER` / `GSI_USER` env vars
 3. `/workspace/.credentials.toml` stored via UI
+
+### Access token
+`auth.AuthMiddleware` (pure ASGI, so it sees WebSocket handshakes) refuses
+every route without the session cookie or `Authorization: Bearer` when
+`MRTK_AUTH_TOKEN` is set. The page authenticates by cookie only: `fetch`,
+download links and `new WebSocket` need no change, and must not put the
+token in a header or URL. `AuthGate` (in `main.tsx`) mounts `App` only once
+the browser may use the API. A new public route goes in `auth.is_public`
+and in `tests/test_auth.py`; everything else is covered by default.
 
 ### Path security
 All file API endpoints enforce:
@@ -175,6 +203,7 @@ cd frontend
 npm install
 npm run dev        # http://localhost:5173 (proxies to :8000)
 npm run build
+npm test           # Vitest + Testing Library (src/**/*.test.ts(x))
 npm run lint
 ```
 
@@ -182,6 +211,7 @@ npm run lint
 ```bash
 docker compose up --build
 # Access: http://localhost:8080
+scripts/docker_smoke_test.sh IMAGE   # what CI runs on the built image
 ```
 
 ## Key Constraints for Claude Code

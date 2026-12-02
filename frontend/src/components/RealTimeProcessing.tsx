@@ -45,11 +45,10 @@ import { DEFAULT_STREAMS } from '../types/mrtkRunConfig';
 import { ProcessingConfigPanel, TomlDrawer } from './ProcessingConfigTabs';
 import { PresetPanel } from './PresetPanel';
 import { StreamPathHelp } from './StreamPathHelp';
-import { tomlToConfig } from '../utils/tomlImport';
+import { keepNotInToml, tomlToConfig } from '../utils/tomlImport';
 import { ConfigAssistantModal } from './ConfigAssistantModal';
 import { configToBackend } from '../utils/configToBackend';
 import { mrtkRunApi } from '../api/mrtkRun';
-import { PositionScatter, type PositionPoint } from './PositionScatter';
 import { SkySnrPanel } from './SkySnrPanel';
 import type { Satellite } from '../types/satellite';
 import { TimeSeriesChart, type TimeSeriesPoint } from './TimeSeriesChart';
@@ -57,9 +56,9 @@ import { MaskedPathInput } from './common/MaskedPathInput';
 import { ConsoleFrame, ConfigCollapseButton } from './ConsoleFrame';
 import { ENDED_OPACITY, RtMetricsRow } from './RtMetricsRow';
 import { RtInputStatusRow } from './RtInputStatusRow';
-import { MapView, type PosEpoch } from './viewer';
+import { PositionViewer, type PosEpoch, type ViewMode } from './viewer';
 import { StatusBadge } from './common/StatusBadge';
-import { processTone } from '../utils/status';
+import { liveState, processTone, type LiveState } from '../utils/status';
 import { FONT_SIZE, MONO } from '../utils/typography';
 import { FormRow } from './common/FormRow';
 import { FORM_LABEL_GAP, MIN_PANEL_HEIGHT } from '../utils/formLayout';
@@ -68,6 +67,25 @@ import { WorkspaceTabBar } from './common/WorkspaceTabBar';
 import { PRIMARY_MIN_WIDTH } from '../utils/formLayout';
 import { LogView } from './common/LogView';
 import { useUnseenErrors } from '../hooks/useUnseenErrors';
+import { useReportLive } from '../hooks/useReportLive';
+import { useConfigLock } from '../hooks/useConfigLock';
+import { FailureCause } from './common/FailureCause';
+import { lastErrorLine } from '../utils/logSeverity';
+
+/** A live position kept for the Chart tab. */
+interface PositionPoint {
+  lat: number;
+  lon: number;
+  height: number;
+  quality: number;
+  timestamp: string;
+}
+
+/** Chart chips drawn by the shared PositionViewer, in its view order. */
+const POSITION_VIEWS: { chip: string; view: ViewMode }[] = [
+  { chip: 'scatter', view: '2d' },
+  { chip: 'map', view: 'map' },
+];
 
 // ─── Stream editor sub-component ────────────────────────────────────────────
 
@@ -287,9 +305,11 @@ interface RealTimeProcessingProps {
   configOpen?: boolean;
   onToggleConfig?: () => void;
   onLiveStatus?: (status: RtLiveStatus | null) => void;
+  /** Whether `mrtk run` is alive, for the header dot (#202). */
+  onLiveChange?: (state: LiveState | null) => void;
 }
 
-export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiConfigured, configOpen = true, onToggleConfig, onLiveStatus }: RealTimeProcessingProps) {
+export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiConfigured, configOpen = true, onToggleConfig, onLiveStatus, onLiveChange }: RealTimeProcessingProps) {
   const [config, setConfig] = useLocalStorage<MrtkPostConfig>({
     key: 'mrtklib-web-ui-mrtk-run-config-v3',
     defaultValue: DEFAULT_MRTK_POST_CONFIG,
@@ -306,26 +326,6 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
   const [presetsOpened, { open: openPresets, close: closePresets }] = useDisclosure(false);
   const [assistantOpened, { open: openAssistant, close: closeAssistant }] = useDisclosure(false);
   const importFileRef = useRef<HTMLInputElement>(null);
-  const handleImportToml = useCallback(async (file: File) => {
-    try {
-      const text = await file.text();
-      const res = await fetch('/api/config/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ toml_content: text }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: 'Import failed' }));
-        throw new Error(err.detail || 'Import failed');
-      }
-      const { config: parsed } = await res.json();
-      const mapped = tomlToConfig(parsed);
-      setConfig((prev) => ({ ...prev, ...mapped } as MrtkPostConfig));
-      notifications.show({ title: 'Import successful', message: `Loaded ${file.name}`, color: 'green' });
-    } catch (e) {
-      notifications.show({ title: 'Import failed', message: e instanceof Error ? e.message : 'Unknown error', color: 'red' });
-    }
-  }, [setConfig]);
   // Derived each render: useLocalStorage hydrates after mount, so a lazy
   // useState initializer would only ever see DEFAULT_STREAMS.
   const [showOutput2, setShowOutput2] = useState(false);
@@ -343,12 +343,19 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
     endedRef.current = value;
     setEndedState(value);
   }, []);
+  // Why the start or the run failed, shown in the workspace (#202).
+  const [failure, setFailure] = useState<string | null>(null);
+  // The newest [ERROR] line of this run, as the cause of an abnormal exit.
+  const lastErrorRef = useRef<string | null>(null);
   const runStatusRef = useRef(runStatus);
   useLayoutEffect(() => {
     runStatusRef.current = runStatus;
   });
   const [lastPosition, setLastPosition] = useState<PositionUpdate | null>(null);
   const [positionHistory, setPositionHistory] = useState<PositionPoint[]>([]);
+  // Bumped when a session's positions are cleared: the viewer refits then,
+  // while epochs arriving keep its zoom.
+  const [sessionKey, setSessionKey] = useState(0);
   const [timeSeriesHistory, setTimeSeriesHistory] = useState<TimeSeriesPoint[]>([]);
   const [logLines, setLogLines] = useState<string[]>([]);
   // Debug trace of the current (or last) run, tailed by the backend.
@@ -366,16 +373,19 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
   const MAX_HISTORY = 600;
   const MAX_TRACE_LINES = 1000;
 
-  // Measured height for the live map (leaflet needs an explicit pixel height).
+  // Measured height for the chart views (the viewer needs a pixel height).
   const { ref: panelsRef, height: panelsHeight } = useElementSize();
   const panelHeight = Math.max(MIN_PANEL_HEIGHT, panelsHeight - PANEL_TOP);
-  const { ref: mapWrapRef, height: mapHeight } = useElementSize();
 
-  // Adapt the RT position history to the viewer's PosEpoch shape so the
-  // shared MapView (real basemap) can render the live track.
-  const mapEpochs = useMemo<PosEpoch[]>(
+  // The 2D and Map chips go to the shared PositionViewer (as in the Stream
+  // Monitor and the PP Result Viewer), side by side with one reference.
+  const positionViews = POSITION_VIEWS.filter((v) => chartViews.includes(v.chip)).map((v) => v.view);
+
+  // Adapt the RT position history to the viewer's PosEpoch shape. A 0/0
+  // position is "no solution yet", not a point.
+  const positionEpochs = useMemo<PosEpoch[]>(
     () =>
-      positionHistory.map((p) => {
+      positionHistory.filter((p) => p.lat !== 0 || p.lon !== 0).map((p) => {
         const t = new Date(p.timestamp);
         const time = isNaN(t.getTime()) ? new Date(0) : t;
         return {
@@ -402,6 +412,30 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
   }, [setConfig, onConfigChange]);
 
   const isRunning = runStatus === 'running' || runStatus === 'starting';
+  useReportLive(onLiveChange, [runStatus]);
+  // Read-only while mrtk run is alive, the same test as the header dot (#203).
+  const locked = liveState([runStatus]) !== null;
+  const unlessLocked = useConfigLock(locked);
+  const handleImportToml = useCallback(async (file: File) => {
+    try {
+      const text = await file.text();
+      const res = await fetch('/api/config/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toml_content: text }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: 'Import failed' }));
+        throw new Error(err.detail || 'Import failed');
+      }
+      const { config: parsed } = await res.json();
+      const mapped = tomlToConfig(parsed);
+      if (!unlessLocked(() => setConfig((prev) => keepNotInToml(mapped, prev)))) return;
+      notifications.show({ title: 'Import successful', message: `Loaded ${file.name}`, color: 'green' });
+    } catch (e) {
+      notifications.show({ title: 'Import failed', message: e instanceof Error ? e.message : 'Unknown error', color: 'red' });
+    }
+  }, [setConfig, unlessLocked]);
 
   // Keep the Solution / Console / Trace panels at their latest line, and
   // hold them still while the user scrolls up to read.
@@ -450,6 +484,10 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
       setEnded({ at: new Date().toLocaleTimeString('en-GB', { hour12: false }), exitCode });
     }
     setRunStatus(exitCode ? 'exited' : 'stopped');
+    if (exitCode) {
+      const last = lastErrorRef.current;
+      setFailure(`mrtk run exited with code ${exitCode}${last ? `: ${last}` : ''}`);
+    }
     setInputStreams([]);
   }, [setEnded]);
 
@@ -457,6 +495,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
     setEnded(null);
     setLastPosition(null);
     setPositionHistory([]);
+    setSessionKey((k) => k + 1);
     setTimeSeriesHistory([]);
     setSatellites([]);
     setInputStreams([]);
@@ -474,7 +513,10 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
           // Sent once on connect: what the backend buffered for this run. It is
           // authoritative, so an empty list (no run, or it ended while we were
           // disconnected) clears positions left over from before.
-          if (Array.isArray(msg.logs)) setLogLines(msg.logs as string[]);
+          if (Array.isArray(msg.logs)) {
+            setLogLines(msg.logs as string[]);
+            lastErrorRef.current = lastErrorLine(msg.logs as string[]);
+          }
           setTraceLines(Array.isArray(msg.traces) ? (msg.traces as string[]) : []);
           setTraceFile(typeof msg.trace_file === 'string' ? msg.trace_file : null);
           const positions = (Array.isArray(msg.positions) ? msg.positions : []) as PositionUpdate[];
@@ -511,6 +553,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
             // while a run is active). Started from another tab: the last
             // session goes, as on a local Start.
             if (endedRef.current) clearSession();
+            setFailure(null);
             setRunStatus('running');
           } else if (msg.running === false) {
             // A genuine exit carries `exited`. Without it this is the status
@@ -553,8 +596,11 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
           }
         } else if (msg.type === 'log') {
           setLogLines(prev => [...prev.slice(-500), msg.message]);
+          const err = typeof msg.message === 'string' ? lastErrorLine([msg.message]) : null;
+          if (err) lastErrorRef.current = err;
         } else if (msg.type === 'trace_reset') {
           // A run was started (possibly from another tab).
+          lastErrorRef.current = null;
           setTraceFile(null);
           setTraceLines([]);
         } else if (msg.type === 'trace_file') {
@@ -597,6 +643,8 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
   const handleStart = async () => {
     startingRef.current = true;
     clearSession();
+    setFailure(null);
+    lastErrorRef.current = null;
     setRunStatus('starting');
     setLogLines(prev => [...prev, '[INFO] Starting mrtk run -s ...']);
     setTraceLines([]);
@@ -624,11 +672,14 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
         setLogLines(prev => [...prev, `[INFO] ${resp.message}`]);
       } else {
         setRunStatus('error');
+        setFailure(`Start failed: ${resp.message}`);
         setLogLines(prev => [...prev, `[ERROR] ${resp.message}`]);
       }
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
       setRunStatus('error');
-      setLogLines(prev => [...prev, `[ERROR] ${err instanceof Error ? err.message : String(err)}`]);
+      setFailure(`Start failed: ${message}`);
+      setLogLines(prev => [...prev, `[ERROR] ${message}`]);
     } finally {
       startingRef.current = false;
     }
@@ -642,8 +693,10 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
       endSession(null);
       setLogLines(prev => [...prev, '[INFO] Stopped']);
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
       setRunStatus('error');
-      setLogLines(prev => [...prev, `[ERROR] ${err instanceof Error ? err.message : String(err)}`]);
+      setFailure(`Stop failed: ${message}`);
+      setLogLines(prev => [...prev, `[ERROR] ${message}`]);
     }
   };
 
@@ -671,7 +724,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                 </Tooltip>
                 {aiConfigured ? (
                   <Tooltip label="Config Assistant">
-                    <ActionIcon aria-label="Config Assistant" variant="light" color="gray" size={30} onClick={openAssistant}>
+                    <ActionIcon aria-label="Config Assistant" variant="light" color="gray" size={30} onClick={openAssistant} disabled={locked}>
                       <IconSparkles size={16} />
                     </ActionIcon>
                   </Tooltip>
@@ -683,7 +736,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                   </Tooltip>
                 )}
                 <Tooltip label="Import TOML">
-                  <ActionIcon aria-label="Import TOML" variant="light" color="gray" size={30} onClick={() => importFileRef.current?.click()}>
+                  <ActionIcon aria-label="Import TOML" variant="light" color="gray" size={30} onClick={() => importFileRef.current?.click()} disabled={locked}>
                     <IconUpload size={16} />
                   </ActionIcon>
                 </Tooltip>
@@ -741,6 +794,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
             <ProcessingConfigPanel
               config={config}
               onConfigChange={handleConfigChange}
+              readOnly={locked}
               defaultSection="streams"
               streamPanels={[
                 {
@@ -831,6 +885,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
 
             {/* 1. Metrics row (Time · Position · Quality · Ratio · Age · Satellites) */}
             <RtMetricsRow lastPosition={lastPosition} satellites={satellites} endedAt={lastPosition ? ended?.at ?? null : null} />
+            {(runStatus === 'error' || runStatus === 'exited') && <FailureCause cause={failure} />}
 
             {/* 3. Tab bar + 4. Chart area */}
             <Tabs value={monitorTab} onChange={setMonitorTab} style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -860,14 +915,16 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
               <div ref={panelsRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
               <Tabs.Panel value="chart" pt={PANEL_TOP}>
                 <div style={{ display: 'flex', gap: 10, height: panelHeight, minHeight: 0, opacity: ended ? ENDED_OPACITY : 1 }}>
-                  {chartViews.includes('scatter') && (
-                    <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-                      <PositionScatter fit points={positionHistory} maxPoints={MAX_HISTORY} />
-                    </div>
-                  )}
-                  {chartViews.includes('map') && (
-                    <div ref={mapWrapRef} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-                      {mapHeight > 0 && <MapView data={mapEpochs} height={mapHeight} />}
+                  {positionViews.length > 0 && (
+                    // One share of the width per view
+                    <div style={{ flex: positionViews.length, minWidth: 0, minHeight: 0 }}>
+                      <PositionViewer
+                        epochs={positionEpochs}
+                        dataKey={`rt:${sessionKey}`}
+                        maxHeight={panelHeight}
+                        emptyText={isRunning ? 'Waiting for positions…' : 'No position data'}
+                        views={positionViews}
+                      />
                     </div>
                   )}
                   {chartViews.includes('skysnr') && (
@@ -965,13 +1022,14 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
       onClose={closePresets}
       mode="realtime"
       currentConfig={config}
-      onLoad={(c) => setConfig(c)}
+      onLoad={(c) => unlessLocked(() => setConfig((prev) => keepNotInToml(c, prev)))}
+      loadDisabled={locked}
     />
     <ConfigAssistantModal
       opened={assistantOpened}
       onClose={closeAssistant}
       mode="realtime"
-      onApply={(mapped) => setConfig((prev) => ({ ...prev, ...mapped } as MrtkPostConfig))}
+      onApply={(mapped) => unlessLocked(() => setConfig((prev) => keepNotInToml({ ...prev, ...mapped } as MrtkPostConfig, prev)))}
     />
     </>
   );

@@ -23,6 +23,7 @@ import {
   IconPencil,
 } from '@tabler/icons-react';
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
+import { configToBackend } from '../utils/configToBackend';
 import { tomlToConfig } from '../utils/tomlImport';
 import { FONT_SIZE } from '../utils/typography';
 
@@ -40,10 +41,13 @@ interface PresetPanelProps {
   onClose: () => void;
   mode: 'post' | 'realtime';
   currentConfig: MrtkPostConfig;
-  onLoad: (config: MrtkPostConfig) => void;
+  /** False: not applied (settings locked while running, #203). */
+  onLoad: (config: MrtkPostConfig) => boolean | void;
+  /** A run uses the settings: presets can be saved, not loaded (#203). */
+  loadDisabled?: boolean;
 }
 
-export function PresetPanel({ opened, onClose, mode, currentConfig, onLoad }: PresetPanelProps) {
+export function PresetPanel({ opened, onClose, mode, currentConfig, onLoad, loadDisabled = false }: PresetPanelProps) {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [loading, setLoading] = useState(false);
   const [saveModalOpened, { open: openSaveModal, close: closeSaveModal }] = useDisclosure(false);
@@ -68,10 +72,18 @@ export function PresetPanel({ opened, onClose, mode, currentConfig, onLoad }: Pr
     if (!saveName.trim()) return;
     setLoading(true);
     try {
+      // Save the MRTKLIB TOML the run would use (unknown imported keys
+      // included), so loading it reads like any other TOML (#230).
+      const gen = await fetch('/api/mrtk-post/export-conf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config: configToBackend(currentConfig) }),
+      });
+      if (!gen.ok) throw new Error('Save failed');
       const res = await fetch(`/api/presets/${mode}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: saveName.trim(), config: currentConfig }),
+        body: JSON.stringify({ name: saveName.trim(), toml: await gen.text() }),
       });
       if (!res.ok) throw new Error('Save failed');
       notifications.show({ title: 'Preset saved', message: `"${saveName}" saved`, color: 'green' });
@@ -93,7 +105,7 @@ export function PresetPanel({ opened, onClose, mode, currentConfig, onLoad }: Pr
       if (!res.ok) throw new Error('Load failed');
       const { config, name } = await res.json();
       const mapped = tomlToConfig(config);
-      onLoad(mapped);
+      if (onLoad(mapped) === false) return;
       notifications.show({ title: 'Preset loaded', message: `"${name}" loaded`, color: 'green' });
     } catch (e) {
       notifications.show({ title: 'Load failed', message: e instanceof Error ? e.message : 'Error', color: 'red' });
@@ -191,7 +203,8 @@ export function PresetPanel({ opened, onClose, mode, currentConfig, onLoad }: Pr
                         {new Date(p.updated_at).toLocaleDateString()}
                       </Text>
                     </Stack>
-                    <ActionIcon size="sm" variant="light" color="blue" onClick={() => setConfirmLoadId(p.id)} title="Load">
+                    <ActionIcon size="sm" variant="light" color="blue" onClick={() => setConfirmLoadId(p.id)} disabled={loadDisabled}
+                      title={loadDisabled ? 'Locked while running. Stop to load.' : 'Load'} aria-label={`Load ${p.name}`}>
                       <IconDownload size={13} />
                     </ActionIcon>
                     <Menu position="bottom-end" withinPortal>

@@ -99,7 +99,8 @@ export type PositionType = 'llh' | 'xyz' | 'single' | 'posfile' | 'rinexhead' | 
 
 export type PhaseShift = 'off' | 'table';
 
-export type GpsFrequency = 'l1' | 'l1+l2' | 'l1+l5' | 'l1+l2+l5' | 'l1+l5(l2)';
+/** CLAS frequency pair. `auto` (MRTKLIB v0.7.19 default): picked from the signals list. */
+export type GpsFrequency = 'auto' | 'l1' | 'l1+l2' | 'l1+l5' | 'l1+l2+l5' | 'l1+l5(l2)';
 
 // ── v0.7.6 additions ──────────────────────────────────────────────────────
 export type RobustMode = 'off' | 'igg3';                 // positioning.robust
@@ -491,6 +492,11 @@ export interface MrtkPostConfig {
   files: FilesConfig;
   server: ServerConfig;
   time: TimeConfig;
+  /**
+   * Keys of an imported TOML that no form field reads (MRTKLIB snake_case
+   * tables). Written back by the backend on export and run (#230).
+   */
+  extraToml?: Record<string, unknown>;
 }
 
 // ─── API types ───────────────────────────────────────────────────────────────
@@ -528,8 +534,8 @@ export const DEFAULT_CORRECTIONS: CorrectionsConfig = {
   shapiroDelay: false,
   excludeQzsRef: false,
   noPhaseBiasAdj: false,
-  gpsFrequency: 'l1+l2',
-  qzsFrequency: 'l1+l2',
+  gpsFrequency: 'auto',
+  qzsFrequency: 'auto',
   tidalCorrection: 'off',
   snrFixed: 0,
 };

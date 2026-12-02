@@ -27,8 +27,9 @@ import { PresetPanel } from './PresetPanel';
 import { ConfigAssistantModal } from './ConfigAssistantModal';
 import { ConfigCollapseButton } from './ConsoleFrame';
 import { StatusBadge } from './common/StatusBadge';
-import { processTone, type ProcessState } from '../utils/status';
-import { tomlToConfig } from '../utils/tomlImport';
+import { liveState, processTone, type ProcessState } from '../utils/status';
+import { useConfigLock } from '../hooks/useConfigLock';
+import { keepNotInToml, tomlToConfig } from '../utils/tomlImport';
 import { PRIMARY_MIN_WIDTH } from '../utils/formLayout';
 
 interface PostProcessingConfigurationProps {
@@ -104,6 +105,10 @@ export function PostProcessingConfiguration({
   // Ref to allow auto-focusing sidebar section on validation error
   const activeSectionRef = useRef<((section: string) => void) | null>(null);
 
+  // Read-only while mrtk post runs, the same test as the header dot (#203).
+  const locked = liveState([processStatus]) !== null;
+  const unlessLocked = useConfigLock(locked);
+
   // TOML import
   const importFileRef = useRef<HTMLInputElement>(null);
   const handleImportToml = useCallback(async (file: File) => {
@@ -120,12 +125,12 @@ export function PostProcessingConfiguration({
       }
       const { config: parsed } = await res.json();
       const mapped = tomlToConfig(parsed);
-      setConfig((prev) => ({ ...prev, ...mapped } as MrtkPostConfig));
+      if (!unlessLocked(() => setConfig((prev) => keepNotInToml(mapped, prev)))) return;
       notifications.show({ title: 'Import successful', message: `Loaded ${file.name}`, color: 'green' });
     } catch (e) {
       notifications.show({ title: 'Import failed', message: e instanceof Error ? e.message : 'Unknown error', color: 'red' });
     }
-  }, [setConfig]);
+  }, [setConfig, unlessLocked]);
 
   const handleExecute = useCallback(() => {
     if (!roverFile || !navFile || !outputFile) {
@@ -159,7 +164,7 @@ export function PostProcessingConfiguration({
             </Tooltip>
             {aiConfigured ? (
               <Tooltip label="Config Assistant">
-                <ActionIcon aria-label="Config Assistant" variant="light" color="gray" size={30} onClick={openAssistant}>
+                <ActionIcon aria-label="Config Assistant" variant="light" color="gray" size={30} onClick={openAssistant} disabled={locked}>
                   <IconSparkles size={16} />
                 </ActionIcon>
               </Tooltip>
@@ -171,7 +176,7 @@ export function PostProcessingConfiguration({
               </Tooltip>
             )}
             <Tooltip label="Import TOML">
-              <ActionIcon aria-label="Import TOML" variant="light" color="gray" size={30} onClick={() => importFileRef.current?.click()}>
+              <ActionIcon aria-label="Import TOML" variant="light" color="gray" size={30} onClick={() => importFileRef.current?.click()} disabled={locked}>
                 <IconUpload size={16} />
               </ActionIcon>
             </Tooltip>
@@ -181,7 +186,7 @@ export function PostProcessingConfiguration({
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Download TOML">
-              <ActionIcon aria-label="Download TOML" variant="light" color="gray" size={30} onClick={onExportConf} disabled={processStatus === 'running'}>
+              <ActionIcon aria-label="Download TOML" variant="light" color="gray" size={30} onClick={onExportConf} disabled={locked}>
                 <IconDownload size={16} />
               </ActionIcon>
             </Tooltip>
@@ -196,8 +201,9 @@ export function PostProcessingConfiguration({
                 e.target.value = '';
               }}
             />
-            {processStatus === 'running' ? (
-              <Button size="xs" miw={PRIMARY_MIN_WIDTH} color="red" leftSection={<IconPlayerStop size={12} />} onClick={onStop} loading={isLoading}>
+            {locked ? (
+              // Stop waits for the job id (isLoading) and then for the end (#234).
+              <Button size="xs" miw={PRIMARY_MIN_WIDTH} color="red" leftSection={<IconPlayerStop size={12} />} onClick={onStop} disabled={isLoading} loading={processStatus === 'stopping'}>
                 Stop
               </Button>
             ) : (
@@ -212,6 +218,7 @@ export function PostProcessingConfiguration({
         <ProcessingConfigPanel
           config={config}
           onConfigChange={handleConfigChange}
+          readOnly={locked}
           activeSectionRef={activeSectionRef}
           execution={{
             roverFile,
@@ -238,13 +245,14 @@ export function PostProcessingConfiguration({
       onClose={closePresets}
       mode="post"
       currentConfig={config}
-      onLoad={(c) => setConfig(c)}
+      onLoad={(c) => unlessLocked(() => setConfig((prev) => keepNotInToml(c, prev)))}
+      loadDisabled={locked}
     />
     <ConfigAssistantModal
       opened={assistantOpened}
       onClose={closeAssistant}
       mode="post"
-      onApply={(mapped) => setConfig((prev) => ({ ...prev, ...mapped } as MrtkPostConfig))}
+      onApply={(mapped) => unlessLocked(() => setConfig((prev) => keepNotInToml({ ...prev, ...mapped } as MrtkPostConfig, prev)))}
     />
     </>
   );

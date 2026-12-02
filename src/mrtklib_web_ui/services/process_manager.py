@@ -170,7 +170,6 @@ class ProcessManager:
         try:
             # Map to mrtk subcommand
             subcommand = self.SUBCOMMAND_MAP[command]
-            mrtk_path = "/usr/local/bin/mrtk"
 
             # Log the command being executed
             cmd_str = f"mrtk {subcommand} {' '.join(args or [])}"
@@ -178,7 +177,7 @@ class ProcessManager:
 
             # Create subprocess
             process = await asyncio.create_subprocess_exec(
-                mrtk_path,
+                "mrtk",
                 subcommand,
                 *(args or []),
                 stdout=asyncio.subprocess.PIPE,
