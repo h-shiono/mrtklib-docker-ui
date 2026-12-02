@@ -19,6 +19,9 @@ stays open on every interface; `-p 127.0.0.1:8080:8000` limits it.
   the receiver port on its own computer, sends the SBF to the pipeline and
   writes the RTCM3 back to the port. The pipeline runs while the tab is open
   and stops as a whole when it closes.
+- GPS / QZS frequency `auto` (#246), MRTKLIB v0.7.19's default: the pair
+  comes from the signals list (`l1+l5` for L5 without L2). New configurations
+  and imported TOML without the keys use it; saved ones keep their value.
 - Optional access token (#86): with `MRTK_AUTH_TOKEN` set, every API and
   WebSocket route needs it. The UI shows a sign-in screen once per browser
   (session cookie, 30 days) and a Sign out button in the header; scripts send

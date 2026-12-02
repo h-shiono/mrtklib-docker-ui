@@ -88,6 +88,22 @@ const OPTION_META_DEF = {
       'causing false cycle slips on Galileo.',
     docsAnchor: '#positioning',
   },
+  'positioning.corrections.gps_frequency': {
+    label: 'GPS Frequency',
+    description:
+      'CLAS (PPP-RTK, VRS) frequency pair for GPS. auto: l1+l5 when the ' +
+      'signals list has GPS L5 but not L2, l1 when it has L1 only, else the ' +
+      'claslib default (L2).',
+    docsAnchor: '#positioning-corrections',
+  },
+  'positioning.corrections.qzs_frequency': {
+    label: 'QZS Frequency',
+    description:
+      'CLAS (PPP-RTK, VRS) frequency pair for QZSS. auto: l1+l5 when the ' +
+      'signals list has QZS L5 but not L2, l1 when it has L1 only, else the ' +
+      'claslib default (L2).',
+    docsAnchor: '#positioning-corrections',
+  },
   'positioning.solution_type': {
     label: 'Filter Direction',
     description:
