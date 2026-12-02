@@ -11,7 +11,7 @@ GNSS positioning capabilities. No compilation required — just
 ![React](https://img.shields.io/badge/react-19-blue.svg)
 ![MRTKLIB](https://img.shields.io/badge/MRTKLIB-0.7.19-green.svg)
 
-> **Status**: v0.4.9-alpha — core features are functional.
+> **Status**: v0.5.0 — the first release without the `-alpha` suffix.
 > Bug reports are welcome on
 > [GitHub Issues](https://github.com/h-shiono/mrtklib-docker-ui/issues).
 
@@ -51,7 +51,7 @@ docker run -d --name mrtklib-web-ui \
   -v "$(pwd)/workspace:/workspace:rw" \
   -v "$(pwd)/data:/data:ro" \
   -e PUID="$(id -u)" -e PGID="$(id -g)" \
-  hatognss/mrtklib-docker-ui:0.4.9-alpha
+  hatognss/mrtklib-docker-ui:0.5.0
 ```
 
 Open <http://localhost:8080>. The UI answers on this computer only.

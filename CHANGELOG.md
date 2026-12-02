@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
+First release without the `-alpha` suffix. The Docker image is also
+tagged `latest` and `0.5` from this release on.
+
+
 **Upgrade note: with Docker Compose the UI now answers on this computer
 only.** The port is published on `127.0.0.1:8080` instead of every network
 interface. If you open the UI from another machine, set `MRTK_BIND=0.0.0.0`

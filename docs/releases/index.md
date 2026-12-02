@@ -8,6 +8,10 @@ Minor releases (v0.4.0, v0.5.0, …) are also published as
 A change that needs something from you when you upgrade comes in a minor
 release, with an upgrade note.
 
+From v0.5.0 on, the image is also tagged `latest` (the newest release)
+and `0.5` (the newest v0.5.x). Releases with a suffix such as `-alpha`
+never move these tags.
+
 From v0.5.0 on, every release, patches included, has release notes on this
 site. For earlier versions, see the
 [Changelog](changelog.md).
@@ -30,4 +34,5 @@ site. For earlier versions, see the
 | **v0.4.6-alpha** | Stream Monitor: Result Viewer views (2D / ENU / Map) live, per-band SNR, constellation toggles, file playback; one quality colour table; CLAS L6 source (PRN / facility) marked in the Result Viewer and Stream Monitor |
 | **v0.4.7-alpha** | Stream Monitor: two streams with overlaid 2D / ENU / Map, Message tab, Real-time style layout; 2D plot with range rings around the reference; ENU chart options |
 | **v0.4.8-alpha** | One design system across the app: colours, type scale, 30 px form rows, shared log view and toolbars; raw streams saved in Stream Relay (restart-safe files, receive-only streams), Stream Monitor reads a running relay; CLAS Pipeline renamed CLAS to RTCM3; Conversion moved into Tools |
-| **v0.4.9-alpha** (current) | Receiver configuration on the Streams page (Septentrio mosaic-X5 / CLAS / G5, u-blox ZED-F9P / NEO-D9C): output grids with presets, settings read back, save to boot; Messages / Console tabs per stream; Browser serial input (Web Serial); Stream Relay renamed Streams, Stream Monitor renamed Monitor |
+| **v0.4.9-alpha** | Receiver configuration on the Streams page (Septentrio mosaic-X5 / CLAS / G5, u-blox ZED-F9P / NEO-D9C): output grids with presets, settings read back, save to boot; Messages / Console tabs per stream; Browser serial input (Web Serial); Stream Relay renamed Streams, Stream Monitor renamed Monitor |
+| **[v0.5.0](release-notes-v0.5.0.md)** (current) | First release without `-alpha`: the UI answers on this computer only by default, optional access token, header status, read-only settings while running, lossless TOML import, Post-processing Stop, MRTKLIB 0.7.19, CLAS to RTCM3 over Browser serial, documentation site |
