@@ -76,8 +76,8 @@
       "shapiro_delay": false,
       "exclude_qzs_ref": false,
       "no_phase_bias_adj": false,
-      "gps_frequency": "l1+l2",
-      "qzs_frequency": "l1+l2",
+      "gps_frequency": "auto",
+      "qzs_frequency": "auto",
       "tidal_correction": "on",
       "snr_fixed": 0
     },
