@@ -3,9 +3,10 @@
 import os
 from pathlib import Path
 
+from mrtklib_web_ui.paths import WORKSPACE_ROOT
 from mrtklib_web_ui.services.private_toml import dumps_tables, write_private_toml
 
-CRED_FILE = Path("/workspace/.credentials.toml")
+CRED_FILE = WORKSPACE_ROOT / ".credentials.toml"
 
 
 def _netrc_path() -> Path:

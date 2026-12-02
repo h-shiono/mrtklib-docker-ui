@@ -9,11 +9,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from mrtklib_web_ui.paths import WORKSPACE_ROOT
 from mrtklib_web_ui.services import toml_extras
 
 router = APIRouter()
 
-WORKSPACE_ROOT = Path("/workspace")
 PRESETS_DIR = WORKSPACE_ROOT / "presets"
 
 # Read-only presets shipped in the image (docker/bundled-presets/ ->
