@@ -111,6 +111,7 @@ nav:
     - Bundled correction files: reference/corrections.md
   - Releases:
     - releases/index.md
+    - v0.5.0: releases/release-notes-v0.5.0.md
     - Changelog: releases/changelog.md
 
 extra:

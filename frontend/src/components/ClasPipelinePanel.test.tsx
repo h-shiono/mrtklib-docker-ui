@@ -5,9 +5,10 @@ import { renderWithMantine } from '../test/render';
 // What happened, in order: the port picker must come before any request (L31).
 const events: string[] = [];
 const attach = vi.fn();
+const close = vi.fn(async () => {});
 const open = vi.fn(async () => {
   events.push('open');
-  return { label: 'USB 2E19:0000, 115200 baud', attach, close: vi.fn() };
+  return { label: 'USB 2E19:0000, 115200 baud', attach, close };
 });
 
 vi.mock('../utils/webSerial', async (importOriginal) => ({
@@ -35,6 +36,7 @@ describe('CLAS to RTCM3: Browser serial input (#250)', () => {
     events.length = 0;
     startBody = null;
     attach.mockClear();
+    close.mockClear();
     open.mockClear();
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/receivers')) {
@@ -83,5 +85,36 @@ describe('CLAS to RTCM3: Browser serial input (#250)', () => {
     await waitFor(() => expect(open).toHaveBeenCalled());
     expect(events).not.toContain('start');
     expect(screen.queryByText(/No port selected/)).toBeNull();
+  });
+
+  const startBrowser = async () => {
+    fireEvent.click(screen.getByRole('textbox', { name: 'Input type' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Browser serial' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
+  };
+
+  it('signing out (unmount) closes the port', async () => {
+    const { unmount } = renderWithMantine(<ClasPipelinePanel />);
+    await startBrowser();
+    await waitFor(() => expect(attach).toHaveBeenCalledTimes(1));
+    expect(close).not.toHaveBeenCalled();
+    unmount();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Start that answers after sign-out closes the port and attaches nothing', async () => {
+    let answer!: (r: Response) => void;
+    const fetchMock = vi.mocked(fetch);
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => (
+      String(url).endsWith('/start') ? new Promise<Response>((r) => { answer = r; }) : base(url, init)
+    ));
+    const { unmount } = renderWithMantine(<ClasPipelinePanel />);
+    await startBrowser();
+    await waitFor(() => expect(answer).toBeDefined());
+    unmount();
+    answer(json({ ...IDLE, state: 'running', bridge_port: 9870, browser_token: 'tok' }));
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    expect(attach).not.toHaveBeenCalled();
   });
 });

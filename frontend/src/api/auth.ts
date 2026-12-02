@@ -15,8 +15,11 @@ export interface AuthStatus {
   authenticated: boolean;
 }
 
+/** The page is blank until this answers, so a stalled connection gives up. */
+const STATUS_TIMEOUT_MS = 5000;
+
 export async function getAuthStatus(): Promise<AuthStatus> {
-  const response = await fetch(`${API_BASE}/status`);
+  const response = await fetch(`${API_BASE}/status`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`Auth status failed (${response.status})`);
   return response.json();
 }

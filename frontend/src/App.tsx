@@ -60,6 +60,7 @@ import { configToBackend } from './utils/configToBackend';
 import { ObsViewerModal } from './components/obsViewer';
 import type { ProcessStatus } from './components';
 import { useWebSocket } from './hooks';
+import { useUnmounted } from './hooks/useUnmounted';
 import type { LogMessage } from './hooks';
 import * as mrtkRelayApi from './api/mrtkRelay';
 import * as mrtkPostApi from './api/mrtkPost';
@@ -785,7 +786,11 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
             correctionFiles={correctionFiles}
             onCorrectionFilesChange={setCorrectionFiles}
             outputFile={outputFile}
-            onOutputFileChange={setOutputFile}
+            onOutputFileChange={(path) => {
+              // A path the user sets replaces the followed job's file.
+              setAdoptedOutput(null);
+              setOutputFile(path);
+            }}
             needsBase={needsBase}
             processStatus={processStatus}
             isLoading={isLoading}
@@ -985,6 +990,7 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
   // Serial ports this page opened for Browser serial streams, by card id.
   // Each runs on its own: leaving the page keeps it sending until it stops.
   const serialRef = useRef<Map<string, BrowserSerialSession>>(new Map());
+  const unmounted = useUnmounted(() => serialRef.current.forEach((s) => void s.close()));
 
   // Keep processMapRef in sync
   useEffect(() => {
@@ -1105,6 +1111,10 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
         name: stream.name,
         ...(serial ? { browser_input: serial.label } : {}),
       });
+      if (serial && unmounted.current) {
+        void serial.close();  // signed out while starting: the relay stops when no page attaches
+        return;
+      }
       if (serial) {
         serialRef.current.set(id, serial);
         serial.attach(mrtkRelayApi.browserIngestUrl(result.id, result.browser_token ?? ''));
