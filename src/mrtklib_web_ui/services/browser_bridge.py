@@ -1,4 +1,4 @@
-"""Browser serial as a Streams input (#136).
+"""Browser serial as a Streams and CLAS to RTCM3 input (#136, #250).
 
     receiver ◄──► Web Serial (page) ◄──► ingest WebSocket ◄──► BrowserBridge
                                                                  ▲ 127.0.0.1:PORT
@@ -13,7 +13,8 @@ machine.
 
 The page owns the port: when its socket closes (tab closed or reloaded,
 port unplugged), or it never connects, the relay is stopped too, so no
-relay is left reading nothing.
+relay is left reading nothing. A bridge registered with its own
+`on_page_left` (CLAS to RTCM3) runs that instead, to stop more than the relay.
 """
 
 from __future__ import annotations
@@ -111,13 +112,25 @@ class BrowserBridges:
     def __init__(self) -> None:
         self.bridges: dict[str, BrowserBridge] = {}
         self._stop_relay: Callable[[str], Awaitable[None]] | None = None
+        self._on_page_left: dict[str, Callable[[], Awaitable[None]]] = {}
 
     def set_stop_relay(self, cb: Callable[[str], Awaitable[None]]) -> None:
         """How to stop a relay whose page went away (the API's stop)."""
         self._stop_relay = cb
 
-    def add(self, process_id: str, bridge: BrowserBridge) -> None:
+    def add(
+        self,
+        process_id: str,
+        bridge: BrowserBridge,
+        on_page_left: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        """Serve `bridge` to the relay `process_id`. When the page goes away,
+        `on_page_left` runs if given, else the relay is stopped."""
         self.bridges[process_id] = bridge
+        if on_page_left is not None:
+            self._on_page_left[process_id] = on_page_left
+        else:
+            self._on_page_left.pop(process_id, None)
         asyncio.create_task(self._expect_page(process_id, bridge))
 
     def get(self, process_id: str) -> BrowserBridge | None:
@@ -136,15 +149,20 @@ class BrowserBridges:
         bridge = self.bridges.pop(process_id, None)
         if bridge is None:
             return
+        on_left = self._on_page_left.pop(process_id, None)
         await bridge.close()
-        if self._stop_relay is not None:
+        stop = on_left if on_left is not None else (
+            (lambda: self._stop_relay(process_id)) if self._stop_relay is not None else None
+        )
+        if stop is not None:
             try:
-                await self._stop_relay(process_id)
+                await stop()
             except Exception:
                 logger.exception("Failed to stop the relay of browser stream %s", process_id)
 
     async def relay_stopped(self, process_id: str) -> None:
         """The relay stopped (Stop on any page): close the page's socket."""
+        self._on_page_left.pop(process_id, None)
         bridge = self.bridges.pop(process_id, None)
         if bridge is not None:
             await bridge.close()

@@ -27,8 +27,22 @@ router = APIRouter()
 
 class PipelineStartRequest(BaseModel):
     receiver_id: str = Field(examples=["septentrio-mosaic-g5"])
-    input_device: str = Field(examples=["/dev/ttyUSB0"])
+    input_device: str = Field(
+        default="",
+        examples=["/dev/ttyUSB0"],
+        description="Serial device or stream URL; not used with browser_input",
+    )
     input_baud: int = Field(default=115200, gt=0)
+    browser_input: str | None = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "Browser serial (#250): the input is the page's serial port, named by this "
+            "label. The page then sends the port's bytes to "
+            "/api/mrtk-relay/browser/ingest?process_id=clas-relay with the returned "
+            "browser_token, and writes what it gets back (the RTCM3) to the port."
+        ),
+    )
     bridge_port: int = Field(default=DEFAULT_BRIDGE_PORT, gt=1024, lt=65536)
     outputs: list[str] = Field(
         default_factory=list,
@@ -51,6 +65,9 @@ class PipelineStatusResponse(BaseModel):
     error_message: str | None = None
     bridge_port: int | None = None
     outputs: list[str] = Field(default_factory=list, description="Further outputs, as written")
+    browser_token: str | None = Field(
+        default=None, description="Browser serial input: what the page shows the ingest socket (start only)"
+    )
 
 
 def _to_status_response(status) -> PipelineStatusResponse:
@@ -98,12 +115,15 @@ async def get_serial_ports() -> list[dict]:
 @router.post("/start", response_model=PipelineStatusResponse)
 async def start_pipeline(req: PipelineStartRequest) -> PipelineStatusResponse:
     """Start CLAS to RTCM3 (relay + cssr2rtcm3)."""
+    if req.browser_input is None and not req.input_device.strip():
+        raise HTTPException(status_code=400, detail="No input: give input_device or browser_input")
     config = PipelineConfig(
         receiver_id=req.receiver_id,
         input_device=req.input_device,
         input_baud=req.input_baud,
         bridge_port=req.bridge_port,
         outputs=_check_outputs(req),
+        browser_input=req.browser_input,
     )
     try:
         status = await clas_pipeline_service.start(config)
@@ -116,7 +136,9 @@ async def start_pipeline(req: PipelineStartRequest) -> PipelineStatusResponse:
         # Surface device-not-found / device-busy errors with 422 so the UI
         # can show them without treating them as a server bug.
         raise HTTPException(status_code=422, detail=status.error_message or "Failed to start pipeline")
-    return _to_status_response(status)
+    response = _to_status_response(status)
+    response.browser_token = status.browser_token
+    return response
 
 
 @router.post("/stop", response_model=PipelineStatusResponse)

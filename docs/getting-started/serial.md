@@ -28,7 +28,8 @@ CLAS to RTCM3 uses **one** bidirectional serial device. The receiver streams
 SBF (with the L6 frames) out of the port and takes the generated RTCM3 back on
 the same port, so configure that receiver port to do both. Set
 `CLAS_INPUT_DEVICE` in `.env` to the port, then uncomment the matching
-`devices:` line in `docker-compose.yml`.
+`devices:` line in `docker-compose.yml`. Browser serial carries both
+directions too.
 
 ## Browser serial (macOS, Windows)
 
@@ -36,7 +37,8 @@ Docker Desktop on macOS runs the container in a hidden VM, so USB serial
 devices on the Mac (`/dev/cu.usbmodem*`) are not visible to it. Windows needs
 `usbipd` for the same reason.
 
-In Streams or the Monitor, pick the input type **Browser serial**. Chrome or
+In Streams, CLAS to RTCM3 or the Monitor, pick the input type **Browser
+serial**. Chrome or
 Edge opens the port on the computer the browser runs on and sends the data to
 the server; nothing needs to be installed or attached.
 
@@ -45,7 +47,8 @@ the server; nothing needs to be installed or attached.
   (see [Security and network access](../deployment/security.md#a-remote-host-without-opening-a-port)).
 - The stream lasts while the tab is open. Closing or reloading the tab, or
   unplugging the receiver, ends it, so it does not suit a long unattended
-  `mrtk run` or logging session.
+  `mrtk run`, logging or CLAS to RTCM3 session. CLAS to RTCM3 stops as a
+  whole.
 - The browser shows one port picker at a time: start two browser streams one
   after the other.
 

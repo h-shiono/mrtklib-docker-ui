@@ -15,6 +15,11 @@ back into the serial input, so a single serial port carries both the SBF
 uplink and the RTCM3 downlink. This replaces the older two-port topology
 (one serial port for SBF in, a second for RTCM3 out).
 
+The serial port can also be the page's (Browser serial, #250): the relay
+then reads the page's `BrowserBridge` as a TCP client, and its relay-back
+goes to the page, which writes the RTCM3 to the port. When the page goes
+away, the whole pipeline stops.
+
 The service starts the two processes in order, waiting briefly for the relay
 to bind its TCP server. If either process exits, the other is stopped to
 avoid a half-running pipeline. Positions are watched in the Stream Monitor,
@@ -31,6 +36,7 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 
+from mrtklib_web_ui.services.browser_bridge import BrowserBridge, browser_bridges
 from mrtklib_web_ui.services.process_manager import process_manager
 from mrtklib_web_ui.services.receiver_presets import get_preset
 from mrtklib_web_ui.services.stream_session_service import TapInfo, stream_sessions
@@ -51,6 +57,11 @@ DEFAULT_BRIDGE_PORT = 9870
 
 # Wait this long after starting relay before connecting cssr2rtcm3 / sniffer.
 _BIND_GRACE_S = 1.5
+
+PAGE_LEFT_MESSAGE = (
+    "The page with the browser serial port closed (tab closed or reloaded, "
+    "or the port unplugged): CLAS to RTCM3 stopped"
+)
 
 
 class PipelineState(str, Enum):
@@ -75,7 +86,9 @@ class PipelineConfig:
     # API validates and numbers them (`api.mrtk_relay`); they carry no
     # relay-back, which only reads the first output.
     outputs: list[str] = field(default_factory=list)
-
+    # Browser serial input (#250): the port's label from the page. When set,
+    # input_device and input_baud are not used.
+    browser_input: str | None = None
 
 
 @dataclass
@@ -87,6 +100,9 @@ class PipelineStatus:
     error_message: str | None = None
     bridge_port: int | None = None
     outputs: list[str] = field(default_factory=list)
+    # Browser serial: what the page that started it shows the ingest socket.
+    # Returned by start only, never by the status endpoint.
+    browser_token: str | None = None
 
 
 @dataclass
@@ -197,12 +213,14 @@ class ClasPipelineService:
         if preset is None:
             raise ValueError(f"Unknown receiver preset: {config.receiver_id}")
 
-        ok, err = _device_accessible(config.input_device, allow_url=True)
-        if not ok:
-            self._status = PipelineStatus(
-                state=PipelineState.ERROR, error_message=err
-            )
-            return self._status
+        browser: BrowserBridge | None = None
+        if config.browser_input is None:
+            ok, err = _device_accessible(config.input_device, allow_url=True)
+            if not ok:
+                self._status = PipelineStatus(
+                    state=PipelineState.ERROR, error_message=err
+                )
+                return self._status
 
         self._config = config
         self._status = PipelineStatus(
@@ -212,7 +230,13 @@ class ClasPipelineService:
             outputs=list(config.outputs),
         )
 
-        if _is_stream_url(config.input_device):
+        if config.browser_input is not None:
+            # The page's serial port, served on 127.0.0.1 (#250).
+            browser = BrowserBridge(config.browser_input.strip() or "serial port")
+            browser_port = await browser.open()
+            relay_in = f"tcpcli://127.0.0.1:{browser_port}#{preset.relay_input_format}"
+            self._status.browser_token = browser.token
+        elif _is_stream_url(config.input_device):
             # Pass URL straight through. Append the format tag if the user
             # didn't supply one — `mrtk relay` needs it to know what's coming.
             relay_in = (
@@ -243,7 +267,12 @@ class ClasPipelineService:
         except Exception as e:
             self._status.state = PipelineState.ERROR
             self._status.error_message = f"Failed to start relay: {e}"
+            self._status.browser_token = None
+            if browser is not None:
+                await browser.close()
             return self._status
+        if browser is not None:
+            browser_bridges.add(RELAY_PID, browser, on_page_left=self._page_left)
 
         # The bridge's messages for the page (#136): one more client of the
         # bridge's TCP server, read only (commands could not reach the receiver).
@@ -251,10 +280,12 @@ class ClasPipelineService:
             RELAY_PID,
             TapInfo(config.bridge_port, owned=False, added_b=False),
             CLAS_NO_COMMANDS,
-            relay_in,
+            f"browser://{browser.label}" if browser is not None else relay_in,
         )
 
         await asyncio.sleep(_BIND_GRACE_S)
+        if self._status.state != PipelineState.STARTING:
+            return self._status  # stopped meanwhile (Stop, or the page left)
 
         cssr_in = f"sbf://tcpcli://localhost:{config.bridge_port}"
         # Write RTCM3 back to the relay's TCP server. The relay's `-b 1`
@@ -278,6 +309,8 @@ class ClasPipelineService:
             self._status.state = PipelineState.ERROR
             self._status.error_message = f"Failed to start cssr2rtcm3: {e}"
             await self._stop_process(RELAY_PID)
+            await browser_bridges.relay_stopped(RELAY_PID)
+            await stream_sessions.end(RELAY_PID)
             return self._status
 
         self._status.state = PipelineState.RUNNING
@@ -301,10 +334,18 @@ class ClasPipelineService:
         # to give it a clean EOF rather than tearing the relay out from under it.
         await self._stop_process(CSSR_PID)
         await self._stop_process(RELAY_PID)
+        await browser_bridges.relay_stopped(RELAY_PID)
         await stream_sessions.end(RELAY_PID)
 
         self._status.state = PipelineState.STOPPED
         return self._status
+
+    async def _page_left(self) -> None:
+        """The Browser serial page went away: stop the whole pipeline."""
+        if self._status.state not in (PipelineState.STARTING, PipelineState.RUNNING):
+            return
+        await self.stop()
+        self._status.error_message = PAGE_LEFT_MESSAGE
 
     async def _watch(self) -> None:
         """If either process exits, tear the whole pipeline down."""
@@ -323,6 +364,7 @@ class ClasPipelineService:
                         await self._stop_process(RELAY_PID)
                     if cssr_alive:
                         await self._stop_process(CSSR_PID)
+                    await browser_bridges.relay_stopped(RELAY_PID)
                     return
         except asyncio.CancelledError:
             return
