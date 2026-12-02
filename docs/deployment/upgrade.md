@@ -133,11 +133,12 @@ From 0.7.19:
   `mrtk post` does, so Galileo runs on E1 + E5a and, where L2 is listed, QZSS
   on L1 + L2. Real-time CLAS results move to the Post-processing values; some
   get better, some worse.
-- **GPS frequency / QZS frequency** (CLAS PPP-RTK/VRS section): MRTKLIB now
-  picks the pair from the signals list when the key is absent (`auto`). The
-  form always writes the key, so the UI does not use `auto`: an imported TOML
-  without it gets `l1+l2`. With a receiver that has L5 but no L2 (DATAGNSS
-  MA-10P, for example), set `l1+l5`.
+- **GPS frequency / QZS frequency** (Corrections section): the new default
+  `auto` picks the pair from the signals list: `l1+l5` when it has L5 but not
+  L2, `l1` when it has L1 only, else L2 as before. An imported TOML without
+  the keys gets `auto`. A saved configuration or preset keeps the value it
+  has, usually `l1+l2`, so with a receiver that has L5 but no L2 (DATAGNSS
+  MA-10P, for example) set `auto` or `l1+l5`.
 - **Kinematic RTK:** relative modes start from the broadcast ionosphere model;
   GLONASS AR `off` now keeps GLONASS out of AR (it acted like `on`); the hold
   variance from the form is now used in RTK. RTK results change.

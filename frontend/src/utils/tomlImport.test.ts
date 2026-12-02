@@ -150,3 +150,25 @@ describe('extrasPreviewLines masking', () => {
     expect(lines).toContain('url = "me:***@caster:2101/MNT"');
   });
 });
+
+describe('CLAS GPS / QZS frequency (#246)', () => {
+  const corr = (c: Record<string, unknown>) =>
+    tomlToConfig({ positioning: { mode: 'ppp-rtk', correction: 'qzs-clas', corrections: c } }).positioning.corrections;
+
+  it('reads an absent key as auto, the MRTKLIB v0.7.19 default', () => {
+    const c = corr({});
+    expect(c.gpsFrequency).toBe('auto');
+    expect(c.qzsFrequency).toBe('auto');
+  });
+
+  it('keeps auto and explicit pairs, and sends them to the backend', () => {
+    const cfg = tomlToConfig({
+      positioning: { mode: 'ppp-rtk', corrections: { gps_frequency: 'auto', qzs_frequency: 'l1+l5' } },
+    });
+    expect(cfg.positioning.corrections.gpsFrequency).toBe('auto');
+    expect(cfg.positioning.corrections.qzsFrequency).toBe('l1+l5');
+    const be = configToBackend(cfg) as { positioning: { corrections: Record<string, unknown> } };
+    expect(be.positioning.corrections.gps_frequency).toBe('auto');
+    expect(be.positioning.corrections.qzs_frequency).toBe('l1+l5');
+  });
+});

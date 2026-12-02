@@ -133,8 +133,8 @@ class CorrectionsConfig(BaseModel):
     shapiro_delay: bool = False
     exclude_qzs_ref: bool = False
     no_phase_bias_adj: bool = False
-    gps_frequency: str = "l1+l2"
-    qzs_frequency: str = "l1+l2"
+    gps_frequency: str = "auto"  # MRTKLIB v0.7.19: picked from the signals list
+    qzs_frequency: str = "auto"
     tidal_correction: str = "off"      # off/on/otl/solid+otl-clasgrid+pole
     snr_fixed: int = 0                 # v0.7.6
 

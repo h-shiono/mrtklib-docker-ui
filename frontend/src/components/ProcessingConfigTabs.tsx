@@ -40,6 +40,7 @@ import dayjs from 'dayjs';
 import type {
   MrtkPostConfig,
   CorrectionProvider,
+  GpsFrequency,
   SnrMaskConfig,
   StationPosition,
 } from '../types/mrtkPostConfig';
@@ -336,6 +337,17 @@ const AR_SYSTEM_BITS = [
   { label: 'QZSS', bit: 0x10 },
   { label: 'BeiDou', bit: 0x20 },
 ] as const;
+
+// ─── CLAS GPS / QZS frequency pair ([positioning.corrections]) ───────────────
+// auto (MRTKLIB v0.7.19 default): picked from the signals list (#246).
+const CLAS_FREQUENCY_OPTIONS: { value: GpsFrequency; label: string }[] = [
+  { value: 'auto', label: 'auto' },
+  { value: 'l1', label: 'l1' },
+  { value: 'l1+l2', label: 'l1+l2' },
+  { value: 'l1+l5', label: 'l1+l5' },
+  { value: 'l1+l2+l5', label: 'l1+l2+l5' },
+  { value: 'l1+l5(l2)', label: 'l1+l5(l2)' },
+];
 
 // ─── Correction provider ([positioning] correction) ─────────────────────────
 const CORRECTION_OPTIONS: { value: CorrectionProvider; label: string }[] = [
@@ -1205,14 +1217,17 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                 </FormRow>
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <ComboLabel label="GPS / QZS Freq" style={OPT_LABEL_STYLE}
-                    fields={[{ name: 'GPS' }, { name: 'QZS' }]} />
+                    fields={[
+                      { name: 'GPS', metaKey: 'positioning.corrections.gps_frequency' },
+                      { name: 'QZS', metaKey: 'positioning.corrections.qzs_frequency' },
+                    ]} />
                   <Group wrap="nowrap" gap={6} style={{ flex: 1, minWidth: 0 }}>
                     <ConfigSelect size="xs" title="GPS frequency" aria-label="GPS frequency" value={config.positioning.corrections.gpsFrequency}
                       onChange={(value) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, gpsFrequency: value } } })}
-                      data={['l1', 'l1+l2', 'l1+l5', 'l1+l2+l5', 'l1+l5(l2)']} style={{ flex: 1, minWidth: 0 }} />
+                      data={CLAS_FREQUENCY_OPTIONS} style={{ flex: 1, minWidth: 0 }} />
                     <ConfigSelect size="xs" title="QZS frequency" aria-label="QZS frequency" value={config.positioning.corrections.qzsFrequency}
                       onChange={(value) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, qzsFrequency: value } } })}
-                      data={['l1', 'l1+l2', 'l1+l5', 'l1+l2+l5', 'l1+l5(l2)']} style={{ flex: 1, minWidth: 0 }} />
+                      data={CLAS_FREQUENCY_OPTIONS} style={{ flex: 1, minWidth: 0 }} />
                   </Group>
                 </Group>
                 <FormRow label="SNR Fixed (dB-Hz)">
