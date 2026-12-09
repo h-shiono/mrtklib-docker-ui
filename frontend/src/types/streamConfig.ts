@@ -4,7 +4,15 @@
 
 /** `browser`: an input only, a serial port the page opens with Web Serial;
  *  its path is the baud rate (#136). */
-export type StreamType = 'serial' | 'tcpcli' | 'tcpsvr' | 'ntripcli' | 'file' | 'browser';
+export type StreamType =
+  | 'serial'
+  | 'tcpcli'
+  | 'tcpsvr'
+  | 'ntripcli'
+  | 'ntripsvr'
+  | 'ntripcas'
+  | 'file'
+  | 'browser';
 
 export interface StreamConfig {
   id: string;
