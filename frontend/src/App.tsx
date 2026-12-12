@@ -51,6 +51,7 @@ import { SignOutButton } from './components/SignOutButton';
 import { ClasPipelinePanel } from './components/ClasPipelinePanel';
 import { StreamMonitorPanel } from './components/StreamMonitorPanel';
 import { MaskedPathInput } from './components/common/MaskedPathInput';
+import { NtripPathFields } from './components/common/NtripPathFields';
 import { randomUUID } from './utils/uuid';
 import { GnssTimeConverter } from './components/tools/GnssTimeConverter';
 import { DataDownloader } from './components/tools/DataDownloader';
@@ -67,6 +68,7 @@ import * as mrtkPostApi from './api/mrtkPost';
 import type { MrtkPostConfig } from './types/mrtkPostConfig';
 import { DEFAULT_MRTK_POST_CONFIG } from './types/mrtkPostConfig';
 import type { InputStream, OutputStream, StreamType } from './types/streamConfig';
+import { isNtripType } from './utils/ntripPath';
 import type { BuilderConfig } from './types/streamConfig';
 import { generateRelayArgs, parseRelayArgs } from './utils/streamArgs';
 import { FONT_SIZE, MONO } from './utils/typography';
@@ -1314,36 +1316,48 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                     <ConfigFieldset locked={relayLocked(stream)}>
                     <Stack gap="xs">
                     {/* Input */}
-                    <FormRow label={<Group gap={4} wrap="nowrap">Input<StreamPathHelp /></Group>}>
-                      <Group gap={FORM_LABEL_GAP} wrap="nowrap">
-                        <Select
-                          value={stream.input.type}
-                          onChange={(v) => handleInputTypeChange(stream.id, v as StreamType)}
-                          data={INPUT_TYPE_OPTIONS}
-                          style={{ width: 120, flexShrink: 0 }}
-                        />
-                        {stream.input.type === 'browser' ? (
-                          // The port is picked on Start; only the baud rate is set here.
+                    <FormRow
+                      label={<Group gap={4} wrap="nowrap">Input<StreamPathHelp /></Group>}
+                      align={isNtripType(stream.input.type) ? 'flex-start' : 'center'}
+                    >
+                      <Stack gap={6}>
+                        <Group gap={FORM_LABEL_GAP} wrap="nowrap">
                           <Select
-                            aria-label="Baud rate"
-                            value={BAUD_RATES.includes(stream.input.path) ? stream.input.path : DEFAULT_BAUD}
-                            onChange={(v) => v && handleInputPathChange(stream.id, v)}
-                            data={BAUD_RATES.map((b) => ({ value: b, label: `${b} baud` }))}
-                            allowDeselect={false}
-                            title="The port is chosen when you press Start"
-                            styles={{ input: { fontFamily: MONO } }}
-                            style={{ flex: 1, minWidth: 0 }}
+                            value={stream.input.type}
+                            onChange={(v) => handleInputTypeChange(stream.id, v as StreamType)}
+                            data={INPUT_TYPE_OPTIONS}
+                            style={{ width: 120, flexShrink: 0 }}
                           />
-                        ) : (
-                          <MaskedPathInput
+                          {stream.input.type === 'browser' ? (
+                            // The port is picked on Start; only the baud rate is set here.
+                            <Select
+                              aria-label="Baud rate"
+                              value={BAUD_RATES.includes(stream.input.path) ? stream.input.path : DEFAULT_BAUD}
+                              onChange={(v) => v && handleInputPathChange(stream.id, v)}
+                              data={BAUD_RATES.map((b) => ({ value: b, label: `${b} baud` }))}
+                              allowDeselect={false}
+                              title="The port is chosen when you press Start"
+                              styles={{ input: { fontFamily: MONO } }}
+                              style={{ flex: 1, minWidth: 0 }}
+                            />
+                          ) : !isNtripType(stream.input.type) ? (
+                            <MaskedPathInput
+                              value={stream.input.path}
+                              onChange={(v) => handleInputPathChange(stream.id, v)}
+                              placeholder={PATH_PLACEHOLDER_FOR_TYPE[stream.input.type]}
+                              styles={{ input: { fontFamily: MONO } }}
+                              style={{ flex: 1, minWidth: 0 }}
+                            />
+                          ) : null}
+                        </Group>
+                        {isNtripType(stream.input.type) && (
+                          <NtripPathFields
+                            type={stream.input.type}
                             value={stream.input.path}
                             onChange={(v) => handleInputPathChange(stream.id, v)}
-                            placeholder={PATH_PLACEHOLDER_FOR_TYPE[stream.input.type]}
-                            styles={{ input: { fontFamily: MONO } }}
-                            style={{ flex: 1, minWidth: 0 }}
                           />
                         )}
-                      </Group>
+                      </Stack>
                     </FormRow>
 
                     {/* Outputs */}
@@ -1360,22 +1374,35 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                           </Text>
                         )}
                         {stream.outputs.map((output) => (
-                          <Group key={output.id} gap={FORM_LABEL_GAP} wrap="nowrap">
-                            <Select
-                              value={output.type}
-                              onChange={(v) => handleOutputTypeChange(stream.id, output.id, v as StreamType)}
-                              data={OUTPUT_TYPE_OPTIONS}
-                              style={{ width: 120, flexShrink: 0 }}
-                            />
-                            <MaskedPathInput
-                              value={output.path}
-                              onChange={(v) => handleOutputPathChange(stream.id, output.id, v)}
-                              placeholder={PATH_PLACEHOLDER_FOR_TYPE[output.type]}
-                              styles={{ input: { fontFamily: MONO } }}
-                              style={{ flex: 1, minWidth: 0 }}
-                            />
-                            <ActionIcon variant="subtle" color="red" size="xs" onClick={() => handleRemoveOutput(stream.id, output.id)} aria-label="Remove output" style={{ flexShrink: 0 }} > <IconTrash size={10} /> </ActionIcon>
-                          </Group>
+                          <Stack key={output.id} gap={6}>
+                            <Group gap={FORM_LABEL_GAP} wrap="nowrap">
+                              <Select
+                                value={output.type}
+                                onChange={(v) => handleOutputTypeChange(stream.id, output.id, v as StreamType)}
+                                data={OUTPUT_TYPE_OPTIONS}
+                                style={{ width: 120, flexShrink: 0 }}
+                              />
+                              {isNtripType(output.type) ? (
+                                <Box style={{ flex: 1, minWidth: 0 }} />
+                              ) : (
+                                <MaskedPathInput
+                                  value={output.path}
+                                  onChange={(v) => handleOutputPathChange(stream.id, output.id, v)}
+                                  placeholder={PATH_PLACEHOLDER_FOR_TYPE[output.type]}
+                                  styles={{ input: { fontFamily: MONO } }}
+                                  style={{ flex: 1, minWidth: 0 }}
+                                />
+                              )}
+                              <ActionIcon variant="subtle" color="red" size="xs" onClick={() => handleRemoveOutput(stream.id, output.id)} aria-label="Remove output" style={{ flexShrink: 0 }} > <IconTrash size={10} /> </ActionIcon>
+                            </Group>
+                            {isNtripType(output.type) && (
+                              <NtripPathFields
+                                type={output.type}
+                                value={output.path}
+                                onChange={(v) => handleOutputPathChange(stream.id, output.id, v)}
+                              />
+                            )}
+                          </Stack>
                         ))}
                       </Stack>
                     </FormRow>
