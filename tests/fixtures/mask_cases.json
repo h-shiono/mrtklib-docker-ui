@@ -17,6 +17,26 @@
       "expected": "path = \"user:***@caster:2101/MNT\""
     },
     {
+      "group": "NTRIP Server (empty user, :passwd@)",
+      "line": "[SYSTEM] Starting: mrtk relay -out ntrips://:secret@caster:2101/MOUNT",
+      "expected": "[SYSTEM] Starting: mrtk relay -out ntrips://:***@caster:2101/MOUNT"
+    },
+    {
+      "group": "NTRIP Server (empty user, :passwd@)",
+      "line": "-out ntrips://:p@ss/w@caster:2101/M",
+      "expected": "-out ntrips://:***@caster:2101/M"
+    },
+    {
+      "group": "NTRIP Server (empty user, :passwd@)",
+      "line": "path = \":secret@caster:2101/MNT\"",
+      "expected": "path = \":***@caster:2101/MNT\""
+    },
+    {
+      "group": "NTRIP Caster output has no password to mask",
+      "line": "-out ntripc://:2101/MOUNT",
+      "expected": "-out ntripc://:2101/MOUNT"
+    },
+    {
       "group": "password containing '@' is masked whole",
       "line": "user:p@ss@caster:2101/M",
       "expected": "user:***@caster:2101/M"
@@ -130,6 +150,16 @@
       "group": "untouched",
       "line": "tcpcli://192.168.1.10:2101",
       "expected": "tcpcli://192.168.1.10:2101"
+    },
+    {
+      "group": "untouched (empty user, no password)",
+      "line": "tcpsvr://:9001",
+      "expected": "tcpsvr://:9001"
+    },
+    {
+      "group": "untouched (e-mail, no colon/password)",
+      "line": "user@example.com",
+      "expected": "user@example.com"
     }
   ]
 }

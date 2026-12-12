@@ -11,6 +11,8 @@ const TYPE_TO_PROTO: Record<string, string> = {
   tcpcli: 'tcpcli',
   tcpsvr: 'tcpsvr',
   ntripcli: 'ntrip',
+  ntripsvr: 'ntrips',
+  ntripcas: 'ntripc',
   file: 'file',
   browser: 'browser',
 };
@@ -94,8 +96,8 @@ const PROTO_TO_TYPE: Record<string, string> = {
   tcpcli: 'tcpcli',
   tcpsvr: 'tcpsvr',
   ntrip: 'ntripcli',
-  ntrips: 'ntripcli',
-  ntripc: 'ntripcli',
+  ntrips: 'ntripsvr',
+  ntripc: 'ntripcas',
   file: 'file',
   browser: 'browser',
 };
