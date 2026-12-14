@@ -52,6 +52,8 @@ const PATH_PLACEHOLDERS: Record<StreamType, string> = {
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
   ntripcli: 'user:pass@rtk2go.com:2101/MOUNT',
+  ntripsvr: ':password@host:port/mount',
+  ntripcas: '[user:pass@]:port/mount',
   file: '/workspace/output.ubx',
 };
 
@@ -61,6 +63,8 @@ const DEFAULT_PATHS: Record<StreamType, string> = {
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
   ntripcli: 'rtk2go.com:2101/MOUNT',
+  ntripsvr: ':password@caster:2101/MOUNT',
+  ntripcas: ':2101/MOUNT',
   file: '/workspace/output.ubx',
 };
 

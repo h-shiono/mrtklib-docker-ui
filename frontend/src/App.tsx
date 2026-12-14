@@ -863,6 +863,13 @@ const STREAM_TYPE_OPTIONS = [
   { value: 'ntripcli', label: 'NTRIP' },
   { value: 'file', label: 'File' },
 ];
+/** NTRIP Server (push) and NTRIP Caster are output-only roles, so they are
+ *  offered on outputs only (see StreamPathHelp "output only"). */
+const OUTPUT_TYPE_OPTIONS = [
+  ...STREAM_TYPE_OPTIONS,
+  { value: 'ntripsvr', label: 'NTRIP Server' },
+  { value: 'ntripcas', label: 'NTRIP Caster' },
+];
 /** Inputs also take a serial port this page opens (Web Serial, #136). */
 const INPUT_TYPE_OPTIONS = [
   ...STREAM_TYPE_OPTIONS,
@@ -875,6 +882,8 @@ const DEFAULT_PATH_FOR_TYPE: Record<StreamType, string> = {
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
   ntripcli: 'rtk2go.com:2101/MOUNT',
+  ntripsvr: ':password@caster:2101/MOUNT',
+  ntripcas: ':2101/MOUNT',
   file: '/workspace/output.ubx',
 };
 
@@ -884,6 +893,8 @@ const PATH_PLACEHOLDER_FOR_TYPE: Record<StreamType, string> = {
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
   ntripcli: 'user:pass@host:port/mount',
+  ntripsvr: ':password@host:port/mount',
+  ntripcas: '[user:pass@]:port/mount',
   file: '/workspace/output.ubx',
 };
 
@@ -1353,7 +1364,7 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                             <Select
                               value={output.type}
                               onChange={(v) => handleOutputTypeChange(stream.id, output.id, v as StreamType)}
-                              data={STREAM_TYPE_OPTIONS}
+                              data={OUTPUT_TYPE_OPTIONS}
                               style={{ width: 120, flexShrink: 0 }}
                             />
                             <MaskedPathInput
