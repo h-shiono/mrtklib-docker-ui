@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Group, PasswordInput, Stack, TextInput } from '@mantine/core';
+import { PasswordInput, Stack, TextInput } from '@mantine/core';
 import type { StreamType } from '../../types/streamConfig';
 import {
   composeNtripPath,
@@ -7,7 +7,8 @@ import {
   parseNtripPath,
   type NtripFields,
 } from '../../utils/ntripPath';
-import { FONT_SIZE, MONO } from '../../utils/typography';
+import { MONO } from '../../utils/typography';
+import { FormRow } from './FormRow';
 
 interface NtripPathFieldsProps {
   type: StreamType;
@@ -17,17 +18,15 @@ interface NtripPathFieldsProps {
   disabled?: boolean;
 }
 
-const fieldStyles = {
-  label: { fontSize: FONT_SIZE.label },
-  input: { fontFamily: MONO },
-} as const;
+const inputStyles = { input: { fontFamily: MONO } } as const;
 
 /**
  * Structured editor for an NTRIP stream path. The canonical model stays a
  * single `path` string: this parses it into fields on external changes and
  * composes it back on edit, so presets, the raw command and TOML round-trip
- * are untouched. The password uses a real reveal toggle rather than the
- * focus-to-unmask behaviour of the single-field MaskedPathInput.
+ * are untouched. Fields use the shared `FormRow` (label-left) so they line up
+ * with the rest of the builder, and the password uses a real reveal toggle
+ * rather than the focus-to-unmask behaviour of the single-field MaskedPathInput.
  */
 export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFieldsProps) {
   const [fields, setFields] = useState<NtripFields>(() => parseNtripPath(value));
@@ -56,61 +55,56 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
 
   return (
     <Stack gap={6}>
-      <Group gap={8} wrap="nowrap" align="flex-end">
-        {showHost && (
+      {showHost && (
+        <FormRow label="Host">
           <TextInput
-            label="Host"
             placeholder="caster.example"
             value={fields.host}
             onChange={(e) => update({ host: e.currentTarget.value })}
             disabled={disabled}
-            style={{ flex: 1, minWidth: 0 }}
-            styles={fieldStyles}
+            styles={inputStyles}
           />
-        )}
+        </FormRow>
+      )}
+      <FormRow label="Port">
         <TextInput
-          label="Port"
           placeholder="2101"
           inputMode="numeric"
           value={fields.port}
           onChange={(e) => update({ port: e.currentTarget.value.replace(/[^0-9]/g, '') })}
           disabled={disabled}
-          style={{ width: showHost ? 90 : undefined, flex: showHost ? undefined : 1, flexShrink: 0 }}
-          styles={fieldStyles}
+          styles={inputStyles}
         />
-      </Group>
-
-      <TextInput
-        label="Mountpoint"
-        placeholder="MOUNT"
-        value={fields.mount}
-        onChange={(e) => update({ mount: e.currentTarget.value })}
-        disabled={disabled}
-        styles={fieldStyles}
-      />
-
-      <Group gap={8} wrap="nowrap" align="flex-end">
-        {showUser && (
+      </FormRow>
+      <FormRow label="Mountpoint">
+        <TextInput
+          placeholder="MOUNT"
+          value={fields.mount}
+          onChange={(e) => update({ mount: e.currentTarget.value })}
+          disabled={disabled}
+          styles={inputStyles}
+        />
+      </FormRow>
+      {showUser && (
+        <FormRow label="User">
           <TextInput
-            label="User"
             placeholder="user"
             value={fields.user}
             onChange={(e) => update({ user: e.currentTarget.value })}
             disabled={disabled}
-            style={{ flex: 1, minWidth: 0 }}
-            styles={fieldStyles}
+            styles={inputStyles}
           />
-        )}
+        </FormRow>
+      )}
+      <FormRow label="Password">
         <PasswordInput
-          label="Password"
           placeholder="password"
           value={fields.password}
           onChange={(e) => update({ password: e.currentTarget.value })}
           disabled={disabled}
-          style={{ flex: 1, minWidth: 0 }}
-          styles={fieldStyles}
+          styles={inputStyles}
         />
-      </Group>
+      </FormRow>
     </Stack>
   );
 }
