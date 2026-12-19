@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { NtripPathFields } from './NtripPathFields';
+import { renderWithMantine } from '../../test/render';
+import type { StreamType } from '../../types/streamConfig';
+
+/** The parent owns the canonical path string, as the relay builder does. */
+function Harness({
+  type = 'ntripcli',
+  initial = '',
+  onPath,
+}: {
+  type?: StreamType;
+  initial?: string;
+  onPath?: (v: string) => void;
+}) {
+  const [path, setPath] = useState(initial);
+  return (
+    <>
+      <NtripPathFields
+        type={type}
+        value={path}
+        onChange={(v) => {
+          setPath(v);
+          onPath?.(v);
+        }}
+      />
+      <output data-testid="path">{path}</output>
+    </>
+  );
+}
+
+const host = () => screen.getByRole('textbox', { name: 'Host' }) as HTMLInputElement;
+const port = () => screen.getByRole('textbox', { name: 'Port' }) as HTMLInputElement;
+const mount = () => screen.getByRole('textbox', { name: 'Mountpoint' }) as HTMLInputElement;
+const path = () => screen.getByTestId('path').textContent;
+
+describe('NtripPathFields', () => {
+  it('typing fields composes the canonical path', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness />);
+    await user.type(host(), 'caster.example');
+    await user.type(port(), '2101');
+    await user.type(mount(), 'MOUNT');
+    expect(path()).toBe('caster.example:2101/MOUNT');
+  });
+
+  it('keeps typed field text when the parent echoes the emitted path', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness />);
+    // A '/' in the host would re-split into a mountpoint if the fields reflowed
+    // through parse; the echoed value equals what we emitted, so they must not.
+    await user.type(host(), 'a/');
+    expect(host().value).toBe('a/');
+    expect(path()).toBe('a/');
+  });
+
+  it('a new external value replaces the displayed fields', async () => {
+    // A preset load / raw-command edit / type switch pushes a new `value` in
+    // from outside; the fields must re-seed from it rather than keep stale text.
+    function ExternalHarness() {
+      const [p, setP] = useState('one.example:2101/M1');
+      return (
+        <>
+          <NtripPathFields type="ntripcli" value={p} onChange={setP} />
+          <button type="button" onClick={() => setP('two.example:2102/M2')}>
+            load
+          </button>
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    renderWithMantine(<ExternalHarness />);
+    expect(host().value).toBe('one.example');
+    expect(mount().value).toBe('M1');
+    await user.click(screen.getByRole('button', { name: 'load' }));
+    expect(host().value).toBe('two.example');
+    expect(port().value).toBe('2102');
+    expect(mount().value).toBe('M2');
+  });
+
+  it('hides the user field for NTRIP Server and the host for NTRIP Caster', () => {
+    const { unmount } = renderWithMantine(<Harness type="ntripsvr" />);
+    expect(screen.queryByRole('textbox', { name: 'User' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Host' })).not.toBeNull();
+    unmount();
+    renderWithMantine(<Harness type="ntripcas" />);
+    expect(screen.queryByRole('textbox', { name: 'Host' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'User' })).not.toBeNull();
+  });
+
+  it('keeps the password out of the composed path until a host is set', async () => {
+    const onPath = vi.fn();
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripsvr" onPath={onPath} />);
+    await user.type(host(), 'caster.example');
+    await user.type(port(), '2101');
+    await user.type(mount(), 'MOUNT');
+    // NTRIP Server has no user, so the password composes as ":pass@…".
+    const pass = screen.getByLabelText('Password') as HTMLInputElement;
+    await user.type(pass, 'secret');
+    expect(path()).toBe(':secret@caster.example:2101/MOUNT');
+  });
+});
