@@ -883,9 +883,11 @@ const DEFAULT_PATH_FOR_TYPE: Record<StreamType, string> = {
   serial: 'ttyUSB0:115200',
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
-  ntripcli: 'rtk2go.com:2101/MOUNT',
-  ntripsvr: ':password@caster:2101/MOUNT',
-  ntripcas: ':2101/MOUNT',
+  // NTRIP types start empty so the structured fields show their placeholders
+  // instead of prefilled host/password text that looks like real input.
+  ntripcli: '',
+  ntripsvr: '',
+  ntripcas: '',
   file: '/workspace/output.ubx',
 };
 
@@ -1092,7 +1094,7 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
     const stream = streams.find((s) => s.id === id);
     if (!stream || stream.status === 'running') return;
     if (hasMaskedPassword(stream)) {
-      updateStream(id, { status: 'error', logLines: [...stream.logLines, '[ERROR] Re-enter the password (shown as ***) before starting'] });
+      updateStream(id, { status: 'error', logLines: [...stream.logLines, '[ERROR] Re-enter the password before starting'] });
       return;
     }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { NtripPathFields } from './NtripPathFields';
 import { renderWithMantine } from '../../test/render';
 import type { StreamType } from '../../types/streamConfig';
@@ -91,10 +91,9 @@ describe('NtripPathFields', () => {
     expect(screen.queryByRole('textbox', { name: 'User' })).not.toBeNull();
   });
 
-  it('keeps the password out of the composed path until a host is set', async () => {
-    const onPath = vi.fn();
+  it('composes NTRIP Server as an empty-user `:passwd@` path', async () => {
     const user = userEvent.setup();
-    renderWithMantine(<Harness type="ntripsvr" onPath={onPath} />);
+    renderWithMantine(<Harness type="ntripsvr" />);
     await user.type(host(), 'caster.example');
     await user.type(port(), '2101');
     await user.type(mount(), 'MOUNT');
@@ -102,5 +101,21 @@ describe('NtripPathFields', () => {
     const pass = screen.getByLabelText('Password') as HTMLInputElement;
     await user.type(pass, 'secret');
     expect(path()).toBe(':secret@caster.example:2101/MOUNT');
+  });
+
+  it('restored `***` password: empty field, keeps `***` until re-typed', async () => {
+    const user = userEvent.setup();
+    // A reloaded running relay comes back with its password masked.
+    renderWithMantine(<Harness type="ntripsvr" initial=":***@caster.example:2101/MOUNT" />);
+    const pass = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(pass.value).toBe(''); // not shown as dots that look saved
+    expect(pass.placeholder).toBe('Re-enter the password');
+    // Editing another field must keep `***` so the Start guard still fires.
+    await user.clear(mount());
+    await user.type(mount(), 'OTHER');
+    expect(path()).toBe(':***@caster.example:2101/OTHER');
+    // Re-typing replaces the mask — no `***secret` that slips past the guard.
+    await user.type(pass, 'secret');
+    expect(path()).toBe(':secret@caster.example:2101/OTHER');
   });
 });
