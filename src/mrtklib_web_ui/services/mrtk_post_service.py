@@ -17,6 +17,7 @@ from mrtklib_web_ui.services.mask_credentials import mask_log_line
 from mrtklib_web_ui.services.input_staging import remove_stage_dir, stage_paths
 from mrtklib_web_ui.services.mrtk_args import epoch_args
 from mrtklib_web_ui.services import toml_extras
+from mrtklib_web_ui.services.private_toml import toml_string
 from mrtklib_web_ui.services.stream_lines import iter_lines
 
 
@@ -33,6 +34,7 @@ BoolOrStr = Annotated[str, BeforeValidator(_bool_to_onoff)]
 # bds3_igso_sats): "C09", "C01-C18". MRTKLIB checks the ids; this only keeps
 # the tokens safe to quote into the TOML.
 _SAT_TOKEN = re.compile(r"^[A-Za-z0-9-]+$")
+_INTEGER = re.compile(r"[+-]?[0-9]+")
 
 
 def _sat_tokens(v: Any) -> list[str]:
@@ -514,8 +516,7 @@ class MrtkPostService:
             "5%": "5%", "10%": "10%", "20%": "20%",
         }
 
-        def _s(v: str) -> str:
-            return f'"{v}"'
+        _s = toml_string
 
         def _b(v: bool) -> str:
             return "true" if v else "false"
@@ -890,7 +891,10 @@ class MrtkPostService:
             lines.append("")
         if srv.sbas_satellite and srv.sbas_satellite != "0":
             lines.append("[input.sbas]")
-            lines.append(f"satellite = {srv.sbas_satellite}")
+            # An integer in TOML, but a text field in the form: anything else
+            # is quoted, so that it cannot make the whole file invalid.
+            sat = srv.sbas_satellite.strip()
+            lines.append(f"satellite = {int(sat) if _INTEGER.fullmatch(sat) else _s(sat)}")
             lines.append("")
 
         # ── [antenna.rover] ──────────────────────────────────────────────

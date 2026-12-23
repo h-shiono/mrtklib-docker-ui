@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+- Strings in the generated TOML are escaped (#263). A `"` or `\` in an NTRIP
+  password or another text option made the file invalid, and `mrtk run` then
+  ran with its defaults and ignored every setting. The TOML Preview shows the
+  same escapes.
+- A satellite number for SBAS that is not a number no longer makes the
+  generated TOML invalid (#263).
+- Real-time shows an `[ERROR]` line when `mrtk` cannot read the generated
+  configuration (#263).
+
 ## [0.5.1] - 2026-12-23
 
 No configuration change is needed to upgrade from 0.5.0.

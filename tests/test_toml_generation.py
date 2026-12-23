@@ -261,3 +261,45 @@ def test_legacy_conf_converts_to_schema_keys():
     assert parsed["positioning"]["mode"] == "kinematic"
     assert parsed["ambiguity_resolution"]["systems"] == 9
     assert parsed["output"]["max_solution_std"] == 1.5
+
+
+# Quotes, backslashes and control characters; "\q" is not a TOML escape and
+# "\t" is a different one (#263).
+ODD_STRINGS = ['pa"ss', "pa\\qss", "pa\\tss", "a\tb", "a\nb", "\x01\x1f\x7f", '"', "\\", 'x"\n[evil]\ny = "', "é 日本"]
+
+
+def _string_fields(model: type[BaseModel], prefix: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
+    """Free-text fields: plain strings that are empty by default."""
+    out = []
+    for name, f in model.model_fields.items():
+        if isinstance(f.annotation, type) and issubclass(f.annotation, BaseModel):
+            out += _string_fields(f.annotation, (*prefix, name))
+        elif f.annotation is str and f.default == "" and not f.metadata:  # not the satellite lists
+            out.append((*prefix, name))
+    return out
+
+
+@pytest.mark.parametrize("value", ODD_STRINGS)
+@pytest.mark.parametrize("mode", ["kinematic", "ppp-rtk"])
+def test_strings_are_escaped(mode, value):
+    """The generated TOML gives back every string as it was typed (#263)."""
+    fields = [p for p in _string_fields(MrtkPostConfig) if p != ("positioning", "signals")]
+    assert ("files", "satellite_atx") in fields and ("server", "proxy") in fields
+    cfg = _set(MrtkPostConfig(), ("positioning", "positioning_mode"), mode)
+    plain = tomllib.loads(svc.generate_conf_file(cfg))
+    for p in fields:
+        cfg = _set(cfg, p, value)
+    t = tomllib.loads(svc.generate_conf_file(cfg))
+    assert t.keys() - plain.keys() <= {"input"}  # nothing broke out of its string
+    assert t["files"]["satellite_atx"] == value
+    assert t["files"]["trace"] == value
+    assert t["output"]["field_separator"] == value
+    assert t["server"]["proxy"] == value
+    assert t["server"]["start_cmd"] == value
+    assert t["input"]["rinex"] == {"option_1": value, "option_2": value}
+
+
+@pytest.mark.parametrize(("typed", "written"), [("131", 131), (" 0131 ", 131), ("abc", "abc"), ('1"\nx = 1', '1"\nx = 1')])
+def test_sbas_satellite_cannot_break_the_file(typed, written):
+    cfg = _set(MrtkPostConfig(), ("server", "sbas_satellite"), typed)
+    assert tomllib.loads(svc.generate_conf_file(cfg))["input"]["sbas"]["satellite"] == written

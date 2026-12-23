@@ -21,9 +21,9 @@ _PLAIN_SCHEMES = {"file", "browser", "browser-serial"}
 # path = "..." in TOML. mrtk does not quote the value, so it may contain spaces
 # and is read to the end of the line; mrtk puts at most one path on a line.
 # A quote ends the value only before a TOML delimiter, as it may be part of the
-# password.
+# password; an escaped quote (\") never does.
 _PATH_VALUE = re.compile(
-    r"""(\bpath\s*=\s*)("[^"]*"(?=\s*(?:[,}\]#]|$))|'[^']*'(?=\s*(?:[,}\]#]|$))|\S.*)"""
+    r"""(\bpath\s*=\s*)("(?:[^"\\]|\\.)*"(?=\s*(?:[,}\]#]|$))|"[^"]*"(?=\s*(?:[,}\]#]|$))|'[^']*'(?=\s*(?:[,}\]#]|$))|\S.*)"""
 )
 # ?token=... / &api_key=... in URLs
 _QUERY_SECRET = re.compile(
@@ -33,7 +33,7 @@ _QUERY_SECRET = re.compile(
 # password = "...", api_key: '...' (TOML / config dumps); the key may carry a
 # prefix such as `user_password` or `GSI_PASSWORD`.
 _ASSIGNED_SECRET = re.compile(
-    r"""(\b\w*(?:password|passwd|token|api_key|apikey|secret)\w*\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,&]+)""",
+    r"""(\b\w*(?:password|passwd|token|api_key|apikey|secret)\w*\s*[=:]\s*)("(?:[^"\\]|\\.)*"|"[^"]*"|'[^']*'|[^\s,&]+)""",
     re.IGNORECASE,
 )
 # "Authorization: Bearer|Basic <value>", or a bare "Bearer <long token>".

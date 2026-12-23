@@ -1,8 +1,11 @@
-"""Write small secret-bearing TOML files (API keys, passwords) safely.
+"""Quote TOML strings, and write small secret-bearing TOML files safely.
 
-Values are emitted as fully escaped TOML basic strings, the result is
-validated with tomllib, and the file is replaced atomically with 0600
-permissions so a failed write never leaves a truncated secrets file.
+`toml_string` also quotes the strings of the generated MRTKLIB configuration.
+
+Secret files (API keys, passwords): values are emitted as fully escaped TOML
+basic strings, the result is validated with tomllib, and the file is replaced
+atomically with 0600 permissions so a failed write never leaves a truncated
+secrets file.
 """
 
 import os
@@ -16,7 +19,11 @@ _ESCAPES = {'"': '\\"', "\\": "\\\\", "\b": "\\b", "\t": "\\t", "\n": "\\n", "\f
 
 
 def toml_string(value: str) -> str:
-    """Return value as a quoted TOML basic string."""
+    """Return value as a quoted TOML basic string.
+
+    Hex digits are upper case: mrtk's TOML parser (tomlc99) refuses lower-case
+    ones, and with them the whole file.
+    """
     out = []
     for ch in value:
         if ch in _ESCAPES:

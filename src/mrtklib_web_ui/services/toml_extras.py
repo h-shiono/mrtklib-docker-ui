@@ -12,12 +12,12 @@ frequency mode, an empty ``files.fcb``, the base position in PPP). The merge
 below still lets the generated TOML win on any key it writes.
 """
 
-import json
 import logging
 import math
-import re
 import tomllib
 from typing import Any
+
+from mrtklib_web_ui.services.private_toml import toml_key, toml_string
 
 # Tables the server writes itself, outside generate_conf_file: RT appends
 # [streams.*] from the stream settings, and a second [streams.*] table would
@@ -25,8 +25,6 @@ from typing import Any
 RESERVED_TABLES = frozenset({"streams"})
 
 logger = logging.getLogger(__name__)
-
-_BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def clean_extras(extra: dict[str, Any] | None) -> dict[str, Any]:
@@ -61,16 +59,6 @@ def merge(generated: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _str(v: str) -> str:
-    # A JSON string is a valid TOML basic string (same escapes), except that
-    # JSON leaves DEL (U+007F) as is and TOML forbids it unescaped.
-    return json.dumps(v, ensure_ascii=False).replace("\x7f", "\\u007f")
-
-
-def _key(k: str) -> str:
-    return k if _BARE_KEY.match(k) else _str(k)
-
-
 def _value(v: Any) -> str:
     if isinstance(v, bool):
         return "true" if v else "false"
@@ -83,11 +71,11 @@ def _value(v: Any) -> str:
             return "inf" if v > 0 else "-inf"
         return repr(v)
     if isinstance(v, str):
-        return _str(v)
+        return toml_string(v)
     if isinstance(v, list):
         return "[" + ", ".join(_value(x) for x in v) + "]"
     if isinstance(v, dict):
-        return "{" + ", ".join(f"{_key(k)} = {_value(x)}" for k, x in v.items()) + "}"
+        return "{" + ", ".join(f"{toml_key(k)} = {_value(x)}" for k, x in v.items()) + "}"
     raise TypeError(f"cannot write {type(v).__name__} to TOML")
 
 
@@ -99,9 +87,9 @@ def dumps(doc: dict[str, Any], header: str = "") -> str:
         scalars = [(k, v) for k, v in d.items() if not isinstance(v, dict)]
         tables = [(k, v) for k, v in d.items() if isinstance(v, dict)]
         if path and (scalars or not tables):
-            lines.append("[" + ".".join(_key(p) for p in path) + "]")
+            lines.append("[" + ".".join(toml_key(p) for p in path) + "]")
         for k, v in scalars:
-            lines.append(f"{_key(k)} = {_value(v)}")
+            lines.append(f"{toml_key(k)} = {_value(v)}")
         if path and (scalars or not tables):
             lines.append("")
         for k, v in tables:
@@ -123,8 +111,8 @@ def apply(text: str, extra: dict[str, Any] | None) -> str:
     try:
         generated = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
-        # The generator quotes strings without escaping them. Leave its text
-        # alone and let mrtk report the error, as it did before extras.
+        # Not expected: the generator escapes its strings. Leave its text alone
+        # and let mrtk report the error.
         logger.warning("generated TOML does not parse, extras not added: %s", e)
         return text
     merged = merge(generated, extra)

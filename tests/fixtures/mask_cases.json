@@ -220,6 +220,26 @@
       "group": "untouched path= values",
       "line": "path = \"192.168.1.10:2101\" # a@b",
       "expected": "path = \"192.168.1.10:2101\" # a@b"
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "path = \"u:pa\\\",ss@caster:2101/M\"",
+      "expected": "path = \"u:***@caster:2101/M\""
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "{ path = \"u:pa\\\"} ss@h:2101/M\", type = \"ntripcli\" }",
+      "expected": "{ path = \"u:***@h:2101/M\", type = \"ntripcli\" }"
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "passwd = \"pa\\\"ss, x\"",
+      "expected": "passwd = \"***\""
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "temp_password = \"C:\\dir\\\"",
+      "expected": "temp_password = \"***\""
     }
   ],
   "stream_args": [
