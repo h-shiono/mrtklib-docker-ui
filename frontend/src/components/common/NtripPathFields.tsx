@@ -7,6 +7,7 @@ import {
   parseNtripPath,
   type NtripFields,
 } from '../../utils/ntripPath';
+import { MASKED_PASSWORD } from '../../utils/maskPath';
 import { MONO } from '../../utils/typography';
 import { FormRow } from './FormRow';
 
@@ -19,10 +20,6 @@ interface NtripPathFieldsProps {
 }
 
 const inputStyles = { input: { fontFamily: MONO } } as const;
-
-/** The server masks a restored relay's password as `***` (see `maskLogLine`
- *  and `hasMaskedPassword` in App.tsx). We must not show it as a real value. */
-const MASKED_PASSWORD = '***';
 
 /**
  * Structured editor for an NTRIP stream path. The canonical model stays a
@@ -60,7 +57,7 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
   // A restored `***` password shows as an empty field asking for a re-entry,
   // not as dots that look saved. `***` stays in `fields.password` (and so in
   // the composed path) until the user types a real one, so App.tsx's
-  // `hasMaskedPassword` guard still blocks Start — even if another field is
+  // `needsPassword` guard still blocks Start — even if another field is
   // edited first. Typing replaces the mask, since the field shows empty.
   const passwordMasked = fields.password === MASKED_PASSWORD;
 

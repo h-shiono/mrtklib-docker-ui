@@ -71,6 +71,7 @@ import type { InputStream, OutputStream, StreamType } from './types/streamConfig
 import { isNtripType } from './utils/ntripPath';
 import type { BuilderConfig } from './types/streamConfig';
 import { generateRelayArgs, parseRelayArgs } from './utils/streamArgs';
+import { hasMaskedPassword } from './utils/maskPath';
 import { FONT_SIZE, MONO } from './utils/typography';
 import { FormRow } from './components/common/FormRow';
 import { StreamCardHeader } from './components/common/StreamCardHeader';
@@ -984,8 +985,8 @@ function reconcileRelayStreams(
 }
 
 /** A password still masked as *** (e.g. in an adopted stream) cannot be sent */
-function hasMaskedPassword(stream: RelayStream): boolean {
-  return [stream.input, ...stream.outputs].some((c) => /^[^:@/]*:\*\*\*@/.test(c.path));
+function needsPassword(stream: RelayStream): boolean {
+  return [stream.input, ...stream.outputs].some((c) => hasMaskedPassword(c.path));
 }
 
 function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState | null) => void }) {
@@ -1093,7 +1094,7 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
   const handleStartStream = async (id: string) => {
     const stream = streams.find((s) => s.id === id);
     if (!stream || stream.status === 'running') return;
-    if (hasMaskedPassword(stream)) {
+    if (needsPassword(stream)) {
       updateStream(id, { status: 'error', logLines: [...stream.logLines, '[ERROR] Re-enter the password before starting'] });
       return;
     }
@@ -1138,8 +1139,9 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
       const receiveOnly = stream.outputs.length === 0 ? ', receive only' : '';
       // A file output that would overwrite an existing file is numbered
       // (_2, _3, ...) by the server; the returned args name the file written.
+      // Other outputs can differ too: their password comes back masked.
       const numbered = args.flatMap((a, i) => (
-        args[i - 1] === '-out' && result.args[i] && result.args[i] !== a
+        args[i - 1] === '-out' && a.startsWith('file://') && result.args[i] && result.args[i] !== a
           ? [`[INFO] Target in use, writing to ${result.args[i]}`] : []
       ));
       updateStream(id, {
