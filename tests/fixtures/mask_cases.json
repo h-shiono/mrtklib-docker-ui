@@ -1,5 +1,5 @@
 {
-  "_comment": "Credential masking cases shared by tests/test_mask_credentials.py (mask_log_line) and frontend/src/utils/maskPath.test.ts (maskLogLine).",
+  "_comment": "Credential masking cases shared by tests/test_mask_credentials.py (mask_log_line) and frontend/src/utils/maskPath.test.ts (maskLogLine). stream_args: whole relay arguments, for mask_stream_arg; the frontend checks that each masked one is refused on Start (hasMaskedPassword).",
   "cases": [
     {
       "group": "NTRIP / stream paths",
@@ -161,5 +161,26 @@
       "line": "user@example.com",
       "expected": "user@example.com"
     }
+  ],
+  "stream_args": [
+    { "arg": "ntrip://u:secret@h:2101/M", "expected": "ntrip://u:***@h:2101/M" },
+    { "arg": "ntrips://:secret@h:2101/M", "expected": "ntrips://:***@h:2101/M" },
+    { "arg": "ntripc://u:secret@:2101/M:STR", "expected": "ntripc://u:***@:2101/M:STR" },
+    { "arg": "ntrip://me@example.com:secret@rtk2go.com:2101/M", "expected": "ntrip://me@example.com:***@rtk2go.com:2101/M" },
+    { "arg": "ntrip://u:p@ss@h:2101/M", "expected": "ntrip://u:***@h:2101/M" },
+    { "arg": "ntrip://u:pa/ss@h:2101/M", "expected": "ntrip://u:***@h:2101/M" },
+    { "arg": "ntrip://u:pa ss@h:2101/M", "expected": "ntrip://u:***@h:2101/M" },
+    { "arg": "ntrip://u:pa:ss://x@h:2101/M", "expected": "ntrip://u:***@h:2101/M" },
+    { "arg": "ntrip://a/b:secret@h:2101/M", "expected": "ntrip://a/b:***@h:2101/M" },
+    { "arg": "u:secret@h:2101/M", "expected": "u:***@h:2101/M" },
+    { "arg": "ntrip://u@h:2101/M", "expected": "ntrip://u@h:2101/M" },
+    { "arg": "ntrip://me@example.com@rtk2go.com:2101/M", "expected": "ntrip://me@example.com@rtk2go.com:2101/M" },
+    { "arg": "ntripc://:2101/M", "expected": "ntripc://:2101/M" },
+    { "arg": "tcpcli://192.168.1.10:2101", "expected": "tcpcli://192.168.1.10:2101" },
+    { "arg": "serial://ttyUSB0:115200", "expected": "serial://ttyUSB0:115200" },
+    { "arg": "file:///workspace/a.ubx", "expected": "file:///workspace/a.ubx" },
+    { "arg": "file:///workspace/a:b@c.ubx::T", "expected": "file:///workspace/a:b@c.ubx::T" },
+    { "arg": "/workspace/a:b@c.ubx", "expected": "/workspace/a:b@c.ubx" },
+    { "arg": "-out", "expected": "-out" }
   ]
 }

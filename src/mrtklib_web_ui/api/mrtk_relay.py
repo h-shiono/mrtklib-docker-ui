@@ -1,6 +1,5 @@
 """API endpoints for stream relay control (mrtk relay, formerly str2str)."""
 
-import re
 from datetime import datetime
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from mrtklib_web_ui.api.message_hub import MAX_STREAM_ID, MessageHub
 from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_allowed_path, is_within
 from mrtklib_web_ui.services import process_manager
 from mrtklib_web_ui.services.browser_bridge import BrowserBridge, browser_bridges
+from mrtklib_web_ui.services.mask_credentials import mask_stream_arg
 from mrtklib_web_ui.services.receiver_console import MAX_COMMAND_BYTES, MAX_COMMAND_LINE, encode_command
 from mrtklib_web_ui.services.stream_decoders.messages import MessageLog
 from mrtklib_web_ui.services.stream_monitor_service import free_port
@@ -111,18 +111,6 @@ class RelayStreamResponse(ProcessStatusResponse):
     log: list[str] = Field(default_factory=list)
 
 
-# [user[:passwd]@]addr... after the scheme; the user may be empty (":pw@host")
-_STREAM_PASSWORD = re.compile(r"^([^:@/]*):([^@]+)@")
-
-
-def _mask_stream_arg(arg: str) -> str:
-    """Mask the password of a stream argument, keeping scheme and user."""
-    scheme, sep, rest = arg.partition("://")
-    if not sep:
-        scheme, rest = "", arg
-    return scheme + sep + _STREAM_PASSWORD.sub(r"\1:***@", rest)
-
-
 # With no -out, mrtk relay writes the input to its stdout, which would flood
 # the console with binary. A relay started with no outputs only receives,
 # to check the input: the message tap (#136) is then its output; a relay
@@ -164,7 +152,7 @@ def _to_response(info) -> ProcessStatusResponse:
         stopped_at=info.stopped_at.isoformat() if info.stopped_at else None,
         error_message=info.error_message,
         args=[
-            _mask_stream_arg(a)
+            mask_stream_arg(a)
             for a in _show_browser_input(
                 strip_tap(_without_discard_output(info.args), _taps.get(info.id)), info.id
             )

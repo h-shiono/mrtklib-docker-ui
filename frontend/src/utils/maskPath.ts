@@ -22,6 +22,20 @@ export function maskPath(path: string): string {
   );
 }
 
+/** What the server puts in place of a password in the relays it lists. */
+export const MASKED_PASSWORD = '***';
+
+/**
+ * True if the password of a stream path is the server's mask, not a real one.
+ * Split like mrtk and the backend's mask_stream_arg: the user ends at the
+ * first ':' (it may be an e-mail address), the password at the last '@'.
+ */
+export function hasMaskedPassword(path: string): boolean {
+  const userinfo = path.slice(0, Math.max(path.lastIndexOf('@'), 0));
+  const colon = userinfo.indexOf(':');
+  return colon >= 0 && userinfo.slice(colon + 1) === MASKED_PASSWORD;
+}
+
 /**
  * Mask credentials in a full log line. Mirrors the backend's
  * services/mask_credentials.py (the backend masks before broadcasting; this

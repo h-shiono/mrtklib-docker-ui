@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskLogLine, maskPath } from './maskPath';
+import { hasMaskedPassword, maskLogLine, maskPath } from './maskPath';
 import { readFixture } from '../test/fixtures';
 
 interface MaskCase {
@@ -9,7 +9,10 @@ interface MaskCase {
 }
 
 // Shared with tests/test_mask_credentials.py (backend mask_log_line).
-const { cases } = readFixture<{ cases: MaskCase[] }>('mask_cases.json');
+const { cases, stream_args: streamArgs } = readFixture<{
+  cases: MaskCase[];
+  stream_args: { arg: string; expected: string }[];
+}>('mask_cases.json');
 
 describe('maskLogLine (shared cases with the backend)', () => {
   it('has cases', () => {
@@ -39,4 +42,21 @@ describe('maskPath', () => {
   ])('%s', (path, expected) => {
     expect(maskPath(path)).toBe(expected);
   });
+});
+
+describe('hasMaskedPassword', () => {
+  const pathOf = (arg: string) => arg.replace(/^\w+:\/\//, '');
+
+  // The relays the backend lists: Start must refuse every one it masked, and
+  // must not refuse a path as the user typed it.
+  it.each(streamArgs)('$expected', ({ arg, expected }) => {
+    expect(hasMaskedPassword(pathOf(expected))).toBe(arg !== expected);
+    expect(hasMaskedPassword(pathOf(arg))).toBe(false);
+  });
+
+  it.each(['u:***x@h:2101/M', 'u:x***@h:2101/M', 'u:***@x@h:2101/M', '***@h:2101/M', ''])(
+    'is false for %j', (path) => {
+      expect(hasMaskedPassword(path)).toBe(false);
+    },
+  );
 });
