@@ -118,4 +118,16 @@ describe('NtripPathFields', () => {
     await user.type(pass, 'secret');
     expect(path()).toBe(':secret@caster.example:2101/OTHER');
   });
+
+  it('pasting a full path into Host splits it across the fields', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" />);
+    await user.click(host());
+    await user.paste('user:secret@caster.example:2101/MOUNT');
+    // The password is not left sitting in the Host box as plain text.
+    expect(host().value).toBe('caster.example');
+    expect(port().value).toBe('2101');
+    expect(mount().value).toBe('MOUNT');
+    expect(path()).toBe('user:secret@caster.example:2101/MOUNT');
+  });
 });

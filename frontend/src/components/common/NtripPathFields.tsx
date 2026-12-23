@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ClipboardEvent } from 'react';
 import { PasswordInput, Stack, TextInput } from '@mantine/core';
 import type { StreamType } from '../../types/streamConfig';
 import {
@@ -54,6 +54,18 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
 
   const { user: showUser, host: showHost } = ntripFieldVisibility(type);
 
+  // Pasting a whole path into Host splits it across the fields, so a pasted
+  // password does not stay in plain text in the Host box (MaskedPathInput used
+  // to mask it). A bare hostname parses to host-only and falls through to the
+  // normal paste. A field the type hides is not populated.
+  const handleHostPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const parsed = parseNtripPath(e.clipboardData.getData('text'));
+    if (parsed.port || parsed.mount || parsed.user || parsed.password) {
+      e.preventDefault();
+      update({ ...parsed, user: showUser ? parsed.user : '' });
+    }
+  };
+
   // A restored `***` password shows as an empty field asking for a re-entry,
   // not as dots that look saved. `***` stays in `fields.password` (and so in
   // the composed path) until the user types a real one, so App.tsx's
@@ -69,6 +81,7 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
             placeholder="caster.example"
             value={fields.host}
             onChange={(e) => update({ host: e.currentTarget.value })}
+            onPaste={handleHostPaste}
             disabled={disabled}
             styles={inputStyles}
           />

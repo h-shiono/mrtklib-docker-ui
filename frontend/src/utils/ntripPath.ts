@@ -54,10 +54,27 @@ export function ntripFieldVisibility(type: StreamType): {
 }
 
 /**
+ * `mrtk`'s decodetcppath URL-decodes the user and password of a path, so a
+ * literal '%' a user types must reach it as '%25'. We percent-encode '%' when
+ * composing and decode %XX when parsing, for the user and password only — the
+ * host, port and mount carry no credentials. The other delimiters ('@', ':',
+ * '/') are already disambiguated by the split grammar below, so they are left
+ * as-is to keep the path readable.
+ */
+function encodeCred(s: string): string {
+  return s.replace(/%/g, '%25');
+}
+
+function decodeCred(s: string): string {
+  return s.replace(/%([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+/**
  * Split an NTRIP path string into fields. Mirrors the credential-masking
  * grammar (services/mask_credentials.py): the user/password token runs to the
  * LAST '@', so a password containing '@' or '/' is kept whole; within it the
- * user is everything before the FIRST ':'. Best effort — an unparseable path
+ * user is everything before the FIRST ':'. The user and password are
+ * percent-decoded (see encodeCred). Best effort — an unparseable path
  * round-trips through `host` unchanged.
  */
 export function parseNtripPath(path: string): NtripFields {
@@ -73,10 +90,10 @@ export function parseNtripPath(path: string): NtripFields {
     rest = path.slice(at + 1);
     const colon = userinfo.indexOf(':');
     if (colon >= 0) {
-      user = userinfo.slice(0, colon);
-      password = userinfo.slice(colon + 1);
+      user = decodeCred(userinfo.slice(0, colon));
+      password = decodeCred(userinfo.slice(colon + 1));
     } else {
-      user = userinfo;
+      user = decodeCred(userinfo);
     }
   }
 
@@ -109,7 +126,8 @@ export function composeNtripPath(fields: NtripFields): string {
 
   let userinfo = '';
   if (user || password) {
-    userinfo = (password ? `${user}:${password}` : user) + '@';
+    const u = encodeCred(user);
+    userinfo = (password ? `${u}:${encodeCred(password)}` : u) + '@';
   }
 
   let hostport = host;
