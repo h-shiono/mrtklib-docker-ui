@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasMaskedPassword, maskLogLine, maskPath } from './maskPath';
+import { hasMaskedPassword, maskLogLine, maskPath, maskStreamArg } from './maskPath';
 import { readFixture } from '../test/fixtures';
 
 interface MaskCase {
@@ -20,6 +20,12 @@ describe('maskLogLine (shared cases with the backend)', () => {
   });
   it.each(cases)('$group: $line', ({ line, expected }) => {
     expect(maskLogLine(line)).toBe(expected);
+  });
+});
+
+describe('maskStreamArg (shared cases with the backend)', () => {
+  it.each(streamArgs)('$arg', ({ arg, expected }) => {
+    expect(maskStreamArg(arg)).toBe(expected);
   });
 });
 

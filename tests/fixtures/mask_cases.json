@@ -160,6 +160,41 @@
       "group": "untouched (e-mail, no colon/password)",
       "line": "user@example.com",
       "expected": "user@example.com"
+    },
+    {
+      "group": "password with a space after path=",
+      "line": "rtk server start error: str1 open error path=u:pa ss@h:2101/M",
+      "expected": "rtk server start error: str1 open error path=u:***@h:2101/M"
+    },
+    {
+      "group": "password with a space after path=",
+      "line": "3 openntrip: path=me@example.com:pa ss@h:2101/M type=1",
+      "expected": "3 openntrip: path=me@example.com:***@h:2101/M type=1"
+    },
+    {
+      "group": "password with a space after path=",
+      "line": "3 stropen: type=7 mode=1 path=:p@s s@h:2101/M",
+      "expected": "3 stropen: type=7 mode=1 path=:***@h:2101/M"
+    },
+    {
+      "group": "password with a space after path=",
+      "line": "path = \"u:pa ss@h:2101/M\"",
+      "expected": "path = \"u:***@h:2101/M\""
+    },
+    {
+      "group": "untouched path= values",
+      "line": "{ path = \"192.168.1.10:2101\", note = \"a@b\" }",
+      "expected": "{ path = \"192.168.1.10:2101\", note = \"a@b\" }"
+    },
+    {
+      "group": "untouched path= values",
+      "line": "3 openfile: path=/workspace/a:b@c d@e.ubx mode=1",
+      "expected": "3 openfile: path=/workspace/a:b@c d@e.ubx mode=1"
+    },
+    {
+      "group": "untouched path= values",
+      "line": "3 openserial: path=ttyUSB0:115200 mode=1",
+      "expected": "3 openserial: path=ttyUSB0:115200 mode=1"
     }
   ],
   "stream_args": [
@@ -181,6 +216,8 @@
     { "arg": "file:///workspace/a.ubx", "expected": "file:///workspace/a.ubx" },
     { "arg": "file:///workspace/a:b@c.ubx::T", "expected": "file:///workspace/a:b@c.ubx::T" },
     { "arg": "/workspace/a:b@c.ubx", "expected": "/workspace/a:b@c.ubx" },
+    { "arg": "browser://USB 1546:01A9 @115200", "expected": "browser://USB 1546:01A9 @115200" },
+    { "arg": "browser-serial://USB 1546:01A9 @115200", "expected": "browser-serial://USB 1546:01A9 @115200" },
     { "arg": "-out", "expected": "-out" }
   ]
 }
