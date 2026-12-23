@@ -1,5 +1,11 @@
 """Tests for RT input stream status (rover / base / correction)."""
 
+import asyncio
+from pathlib import Path
+
+import pytest
+
+from mrtklib_web_ui.services import mrtk_run_service
 from mrtklib_web_ui.services.mrtk_run_service import (
     STREAM_STALL_S,
     InputStreamTracker,
@@ -189,3 +195,32 @@ def test_is_stream_error():
         "HTTP/1.0 401 Unauthorized", "SOURCETABLE 200 OK\r\r\nContent-Typ",
     ):
         assert is_stream_error(msg), msg
+
+
+@pytest.mark.parametrize("password", ["secret", "sec ret", 'sec" ret', 'sec", x = ret', "s@c:ret/"])
+def test_start_does_not_log_stream_passwords(monkeypatch, tmp_path, password):
+    """The logged TOML has masked paths; the file mrtk reads has the real ones."""
+    written = []
+
+    async def no_mrtk(*cmd, **kwargs):
+        written.append(Path(cmd[cmd.index("-o") + 1]).read_text())
+        raise FileNotFoundError("mrtk")
+
+    monkeypatch.setattr(mrtk_run_service.asyncio, "create_subprocess_exec", no_mrtk)
+    monkeypatch.setattr(mrtk_run_service.tempfile, "tempdir", str(tmp_path))
+    lines = []
+
+    async def on_log(line):
+        lines.append(line)
+
+    path = f"me@example.com:{password}@caster:2101/M"
+    request = mrtk_run_service.MrtkRunStartRequest(
+        streams={name: {"type": "ntripcli", "path": path} for name in ("input_rover", "input_base")},
+    )
+    with pytest.raises(FileNotFoundError):
+        asyncio.run(mrtk_run_service.MrtkRunService().start(request, log_callback=on_log))
+
+    assert written[0].count(path) == 2
+    assert lines.count('[CONF] path   = "me@example.com:***@caster:2101/M"') == 2
+    assert password not in "\n".join(lines) and "ret" not in "\n".join(lines)
+    assert request.streams.input_rover.path == path

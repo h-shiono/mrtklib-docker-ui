@@ -41,7 +41,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Collection, Literal
 
-from mrtklib_web_ui.services.mask_credentials import mask_log_line
+from mrtklib_web_ui.services.mask_credentials import mask_log_line, mask_stream_arg
 from mrtklib_web_ui.services.process_manager import process_manager
 from mrtklib_web_ui.services.receiver_console import FrameLog
 from mrtklib_web_ui.services.stream_decoders import Epoch, Event, Satellites, StreamDecoder
@@ -236,7 +236,7 @@ class StreamMonitorService:
         self.state = "starting"
         self.error_message = None
         self.started_at = datetime.now()
-        self.input_label = mask_log_line(input_label)
+        self.input_label = mask_log_line(mask_stream_arg(input_label))
         self.port = port
         self._bytes_at_tick = 0
         self.bytes_per_sec = 0.0

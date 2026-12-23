@@ -17,7 +17,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from mrtklib_web_ui.paths import WORKSPACE_ROOT
-from mrtklib_web_ui.services.mask_credentials import mask_log_line
+from mrtklib_web_ui.services.mask_credentials import mask_log_line, mask_stream_arg
 from mrtklib_web_ui.services.stream_lines import iter_lines
 from mrtklib_web_ui.services.trace_tail import TraceTailer
 
@@ -698,7 +698,14 @@ class MrtkRunService:
         # Log generated TOML for debugging
         if log_callback:
             await log_callback(f"[INFO] Config file: {self._config_path}")
-            for line in toml_content.split("\n"):
+            # The paths are masked before they are quoted: in a finished line, a
+            # quote in a password looks like the end of the value.
+            shown = streams.model_copy(deep=True)
+            for name in StreamsConfigModel.model_fields:
+                s = getattr(shown, name)
+                if s.type != "file":
+                    s.path = mask_stream_arg(s.path)
+            for line in self.generate_run_toml(request.config, shown).split("\n"):
                 await log_callback(f"[CONF] {line}")
 
         # Find a free port for telnet console

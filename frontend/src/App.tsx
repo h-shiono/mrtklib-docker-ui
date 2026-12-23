@@ -51,6 +51,7 @@ import { SignOutButton } from './components/SignOutButton';
 import { ClasPipelinePanel } from './components/ClasPipelinePanel';
 import { StreamMonitorPanel } from './components/StreamMonitorPanel';
 import { MaskedPathInput } from './components/common/MaskedPathInput';
+import { NtripPathFields } from './components/common/NtripPathFields';
 import { randomUUID } from './utils/uuid';
 import { GnssTimeConverter } from './components/tools/GnssTimeConverter';
 import { DataDownloader } from './components/tools/DataDownloader';
@@ -67,8 +68,10 @@ import * as mrtkPostApi from './api/mrtkPost';
 import type { MrtkPostConfig } from './types/mrtkPostConfig';
 import { DEFAULT_MRTK_POST_CONFIG } from './types/mrtkPostConfig';
 import type { InputStream, OutputStream, StreamType } from './types/streamConfig';
+import { isNtripType } from './utils/ntripPath';
 import type { BuilderConfig } from './types/streamConfig';
 import { generateRelayArgs, parseRelayArgs } from './utils/streamArgs';
+import { hasMaskedPassword } from './utils/maskPath';
 import { FONT_SIZE, MONO } from './utils/typography';
 import { FormRow } from './components/common/FormRow';
 import { StreamCardHeader } from './components/common/StreamCardHeader';
@@ -863,6 +866,13 @@ const STREAM_TYPE_OPTIONS = [
   { value: 'ntripcli', label: 'NTRIP' },
   { value: 'file', label: 'File' },
 ];
+/** NTRIP Server (push) and NTRIP Caster are output-only roles, so they are
+ *  offered on outputs only (see StreamPathHelp "output only"). */
+const OUTPUT_TYPE_OPTIONS = [
+  ...STREAM_TYPE_OPTIONS,
+  { value: 'ntripsvr', label: 'NTRIP Server' },
+  { value: 'ntripcas', label: 'NTRIP Caster' },
+];
 /** Inputs also take a serial port this page opens (Web Serial, #136). */
 const INPUT_TYPE_OPTIONS = [
   ...STREAM_TYPE_OPTIONS,
@@ -874,7 +884,11 @@ const DEFAULT_PATH_FOR_TYPE: Record<StreamType, string> = {
   serial: 'ttyUSB0:115200',
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
-  ntripcli: 'rtk2go.com:2101/MOUNT',
+  // NTRIP types start empty so the structured fields show their placeholders
+  // instead of prefilled host/password text that looks like real input.
+  ntripcli: '',
+  ntripsvr: '',
+  ntripcas: '',
   file: '/workspace/output.ubx',
 };
 
@@ -884,6 +898,8 @@ const PATH_PLACEHOLDER_FOR_TYPE: Record<StreamType, string> = {
   tcpcli: '192.168.1.100:2101',
   tcpsvr: ':2101',
   ntripcli: 'user:pass@host:port/mount',
+  ntripsvr: ':password@host:port/mount',
+  ntripcas: '[user:pass@]:port/mount',
   file: '/workspace/output.ubx',
 };
 
@@ -969,8 +985,8 @@ function reconcileRelayStreams(
 }
 
 /** A password still masked as *** (e.g. in an adopted stream) cannot be sent */
-function hasMaskedPassword(stream: RelayStream): boolean {
-  return [stream.input, ...stream.outputs].some((c) => /^[^:@/]*:\*\*\*@/.test(c.path));
+function needsPassword(stream: RelayStream): boolean {
+  return [stream.input, ...stream.outputs].some((c) => hasMaskedPassword(c.path));
 }
 
 function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState | null) => void }) {
@@ -1078,8 +1094,8 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
   const handleStartStream = async (id: string) => {
     const stream = streams.find((s) => s.id === id);
     if (!stream || stream.status === 'running') return;
-    if (hasMaskedPassword(stream)) {
-      updateStream(id, { status: 'error', logLines: [...stream.logLines, '[ERROR] Re-enter the password (shown as ***) before starting'] });
+    if (needsPassword(stream)) {
+      updateStream(id, { status: 'error', logLines: [...stream.logLines, '[ERROR] Re-enter the password before starting'] });
       return;
     }
 
@@ -1123,8 +1139,9 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
       const receiveOnly = stream.outputs.length === 0 ? ', receive only' : '';
       // A file output that would overwrite an existing file is numbered
       // (_2, _3, ...) by the server; the returned args name the file written.
+      // Other outputs can differ too: their password comes back masked.
       const numbered = args.flatMap((a, i) => (
-        args[i - 1] === '-out' && result.args[i] && result.args[i] !== a
+        args[i - 1] === '-out' && a.startsWith('file://') && result.args[i] && result.args[i] !== a
           ? [`[INFO] Target in use, writing to ${result.args[i]}`] : []
       ));
       updateStream(id, {
@@ -1303,36 +1320,48 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                     <ConfigFieldset locked={relayLocked(stream)}>
                     <Stack gap="xs">
                     {/* Input */}
-                    <FormRow label={<Group gap={4} wrap="nowrap">Input<StreamPathHelp /></Group>}>
-                      <Group gap={FORM_LABEL_GAP} wrap="nowrap">
-                        <Select
-                          value={stream.input.type}
-                          onChange={(v) => handleInputTypeChange(stream.id, v as StreamType)}
-                          data={INPUT_TYPE_OPTIONS}
-                          style={{ width: 120, flexShrink: 0 }}
-                        />
-                        {stream.input.type === 'browser' ? (
-                          // The port is picked on Start; only the baud rate is set here.
+                    <FormRow
+                      label={<Group gap={4} wrap="nowrap">Input<StreamPathHelp /></Group>}
+                      align={isNtripType(stream.input.type) ? 'flex-start' : 'center'}
+                    >
+                      <Stack gap={6}>
+                        <Group gap={FORM_LABEL_GAP} wrap="nowrap">
                           <Select
-                            aria-label="Baud rate"
-                            value={BAUD_RATES.includes(stream.input.path) ? stream.input.path : DEFAULT_BAUD}
-                            onChange={(v) => v && handleInputPathChange(stream.id, v)}
-                            data={BAUD_RATES.map((b) => ({ value: b, label: `${b} baud` }))}
-                            allowDeselect={false}
-                            title="The port is chosen when you press Start"
-                            styles={{ input: { fontFamily: MONO } }}
-                            style={{ flex: 1, minWidth: 0 }}
+                            value={stream.input.type}
+                            onChange={(v) => handleInputTypeChange(stream.id, v as StreamType)}
+                            data={INPUT_TYPE_OPTIONS}
+                            style={{ width: 120, flexShrink: 0 }}
                           />
-                        ) : (
-                          <MaskedPathInput
+                          {stream.input.type === 'browser' ? (
+                            // The port is picked on Start; only the baud rate is set here.
+                            <Select
+                              aria-label="Baud rate"
+                              value={BAUD_RATES.includes(stream.input.path) ? stream.input.path : DEFAULT_BAUD}
+                              onChange={(v) => v && handleInputPathChange(stream.id, v)}
+                              data={BAUD_RATES.map((b) => ({ value: b, label: `${b} baud` }))}
+                              allowDeselect={false}
+                              title="The port is chosen when you press Start"
+                              styles={{ input: { fontFamily: MONO } }}
+                              style={{ flex: 1, minWidth: 0 }}
+                            />
+                          ) : !isNtripType(stream.input.type) ? (
+                            <MaskedPathInput
+                              value={stream.input.path}
+                              onChange={(v) => handleInputPathChange(stream.id, v)}
+                              placeholder={PATH_PLACEHOLDER_FOR_TYPE[stream.input.type]}
+                              styles={{ input: { fontFamily: MONO } }}
+                              style={{ flex: 1, minWidth: 0 }}
+                            />
+                          ) : null}
+                        </Group>
+                        {isNtripType(stream.input.type) && (
+                          <NtripPathFields
+                            type={stream.input.type}
                             value={stream.input.path}
                             onChange={(v) => handleInputPathChange(stream.id, v)}
-                            placeholder={PATH_PLACEHOLDER_FOR_TYPE[stream.input.type]}
-                            styles={{ input: { fontFamily: MONO } }}
-                            style={{ flex: 1, minWidth: 0 }}
                           />
                         )}
-                      </Group>
+                      </Stack>
                     </FormRow>
 
                     {/* Outputs */}
@@ -1349,22 +1378,35 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                           </Text>
                         )}
                         {stream.outputs.map((output) => (
-                          <Group key={output.id} gap={FORM_LABEL_GAP} wrap="nowrap">
-                            <Select
-                              value={output.type}
-                              onChange={(v) => handleOutputTypeChange(stream.id, output.id, v as StreamType)}
-                              data={STREAM_TYPE_OPTIONS}
-                              style={{ width: 120, flexShrink: 0 }}
-                            />
-                            <MaskedPathInput
-                              value={output.path}
-                              onChange={(v) => handleOutputPathChange(stream.id, output.id, v)}
-                              placeholder={PATH_PLACEHOLDER_FOR_TYPE[output.type]}
-                              styles={{ input: { fontFamily: MONO } }}
-                              style={{ flex: 1, minWidth: 0 }}
-                            />
-                            <ActionIcon variant="subtle" color="red" size="xs" onClick={() => handleRemoveOutput(stream.id, output.id)} aria-label="Remove output" style={{ flexShrink: 0 }} > <IconTrash size={10} /> </ActionIcon>
-                          </Group>
+                          <Stack key={output.id} gap={6}>
+                            <Group gap={FORM_LABEL_GAP} wrap="nowrap">
+                              <Select
+                                value={output.type}
+                                onChange={(v) => handleOutputTypeChange(stream.id, output.id, v as StreamType)}
+                                data={OUTPUT_TYPE_OPTIONS}
+                                style={{ width: 120, flexShrink: 0 }}
+                              />
+                              {isNtripType(output.type) ? (
+                                <Box style={{ flex: 1, minWidth: 0 }} />
+                              ) : (
+                                <MaskedPathInput
+                                  value={output.path}
+                                  onChange={(v) => handleOutputPathChange(stream.id, output.id, v)}
+                                  placeholder={PATH_PLACEHOLDER_FOR_TYPE[output.type]}
+                                  styles={{ input: { fontFamily: MONO } }}
+                                  style={{ flex: 1, minWidth: 0 }}
+                                />
+                              )}
+                              <ActionIcon variant="subtle" color="red" size="xs" onClick={() => handleRemoveOutput(stream.id, output.id)} aria-label="Remove output" style={{ flexShrink: 0 }} > <IconTrash size={10} /> </ActionIcon>
+                            </Group>
+                            {isNtripType(output.type) && (
+                              <NtripPathFields
+                                type={output.type}
+                                value={output.path}
+                                onChange={(v) => handleOutputPathChange(stream.id, output.id, v)}
+                              />
+                            )}
+                          </Stack>
                         ))}
                       </Stack>
                     </FormRow>

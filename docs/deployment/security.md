@@ -166,10 +166,16 @@ session: the cookie is `HttpOnly` and `SameSite=Strict`.
 - **Stored secrets are not encrypted.** NTRIP passwords in presets and
   stream paths, download credentials and the AI key are files under
   `/workspace`, readable by whoever can read that directory on the host.
-- **Stream ports are separate.** A TCP Server stream (`tcpsvr://:PORT`)
-  listens inside the container without the token. Other machines reach it
-  only if you publish that port too; publish it on `127.0.0.1` unless its
-  clients are remote.
+- **Stream ports are separate.** A TCP Server stream (`tcpsvr://:PORT`) or an
+  NTRIP Caster output listens inside the container without the token. Other
+  machines reach it only if you publish that port too; publish it on
+  `127.0.0.1` unless its clients are remote. An NTRIP Caster asks its clients
+  for the user and password only if a password is set, and NTRIP sends them
+  unencrypted.
+- **Trace files are not masked.** The UI masks passwords in the logs it
+  shows, but the trace files `mrtk` writes under `/workspace/rtlog` contain
+  stream paths with the password from trace level 3. Check them before you
+  share them.
 - **Host networking bypasses all of this.** With `network_mode: host` the UI
   and every stream port listen on all interfaces, and `MRTK_BIND` has no
   effect.

@@ -10,7 +10,7 @@ from enum import Enum
 from time import monotonic
 from typing import Callable, Awaitable
 
-from mrtklib_web_ui.services.mask_credentials import mask_log_line
+from mrtklib_web_ui.services.mask_credentials import mask_log_line, mask_stream_arg
 
 
 class ProcessState(str, Enum):
@@ -171,8 +171,9 @@ class ProcessManager:
             # Map to mrtk subcommand
             subcommand = self.SUBCOMMAND_MAP[command]
 
-            # Log the command being executed
-            cmd_str = f"mrtk {subcommand} {' '.join(args or [])}"
+            # Log the command being executed. Masked per argument: once they are
+            # joined, a password with a space cannot be told from the next one.
+            cmd_str = " ".join(["mrtk", subcommand, *map(mask_stream_arg, args or [])])
             await self._broadcast_log(proc_id, f"[SYSTEM] Starting: {cmd_str}")
 
             # Create subprocess

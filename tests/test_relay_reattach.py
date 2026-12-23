@@ -64,6 +64,28 @@ def test_log_history_and_exit_status_are_kept(pm):
     assert states == [("r1", "stopped")]
 
 
+def test_a_password_with_a_space_is_not_logged(pm):
+    sent = []
+
+    async def on_log(pid, line):
+        sent.append(line)
+
+    pm.set_log_callback(on_log)
+
+    async def run():
+        await pm.start(
+            "str2str",
+            ["-in", "ntrip://u:pa ss@h:2101/M", "-out", "ntrips://:p@s -out s@c:2101/N"],
+            process_id="r1",
+        )
+        await pm.stop("r1", timeout=2)
+
+    asyncio.run(run())
+    start = "[SYSTEM] Starting: mrtk relay -in ntrip://u:***@h:2101/M -out ntrips://:***@c:2101/N"
+    assert pm.get_log("r1")[0] == start
+    assert sent[0] == start
+
+
 def test_natural_exit_broadcasts_status(monkeypatch):
     pm = ProcessManager()
     monkeypatch.setattr(pm, "SUBCOMMAND_MAP", {"str2str": "relay"})
@@ -210,15 +232,31 @@ def test_exit_is_announced_after_get_status_marked_it_stopped(monkeypatch):
     assert pm.get_log("r3")[-1] == "[SYSTEM] Process exited (exit code: 0)"
 
 
-@pytest.mark.parametrize("arg, masked", [
-    ("ntrip://u:secret@h:2101/M", "ntrip://u:***@h:2101/M"),
-    ("ntrip://:secret@h:2101/M", "ntrip://:***@h:2101/M"),
-    ("ntrip://u@h:2101/M", "ntrip://u@h:2101/M"),
-    ("file:///workspace/a.ubx", "file:///workspace/a.ubx"),
-    ("-out", "-out"),
+@pytest.mark.parametrize("userinfo, masked", [
+    ("me@example.com:secret", "me@example.com:***"),
+    ("u:sec@ret", "u:***"),
 ])
-def test_mask_stream_arg(arg, masked):
-    assert mrtk_relay._mask_stream_arg(arg) == masked
+def test_no_relay_response_contains_the_password(pm, userinfo, masked):
+    app = FastAPI()
+    app.include_router(mrtk_relay.router)
+    url = "ntrip://{}@rtk2go.com:2101/M"
+    with TestClient(app) as client:
+        started = client.post("/start", json={
+            "process_id": "p1", "args": ["-in", url.format(userinfo), "-out", "tcpsvr://:0"],
+        })
+        try:
+            responses = [
+                started,
+                client.get("/status/p1"),
+                client.get("/processes"),
+                client.get("/streams"),
+            ]
+        finally:
+            responses.append(client.post("/stop", json={"process_id": "p1"}))
+    for r in responses:
+        assert r.status_code == 200, r.text
+        assert url.format(masked) in r.text
+        assert "secret" not in r.text and "ret@" not in r.text
 
 
 def test_a_relay_does_not_take_the_tag_file_of_a_running_one(pm, monkeypatch, tmp_path):

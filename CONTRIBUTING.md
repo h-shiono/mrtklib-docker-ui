@@ -117,7 +117,8 @@ new long-lived tag.
 
 From v0.5.0 on, every release, patches included, gets a page
 `docs/releases/release-notes-vX.Y.Z.md` and an entry in the Releases section
-of `mkdocs.yml`. A minor release uses the same text for its GitHub Release.
+of `mkdocs.yml`. Every release also gets a GitHub Release with the same text;
+make the relative links absolute there, and credit contributors by `@name`.
 The image tag in the README and in `docs/getting-started/install.md` follows
 the release.
 
