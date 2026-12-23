@@ -195,6 +195,31 @@
       "group": "untouched path= values",
       "line": "3 openserial: path=ttyUSB0:115200 mode=1",
       "expected": "3 openserial: path=ttyUSB0:115200 mode=1"
+    },
+    {
+      "group": "password with a quote and a space after path=",
+      "line": "[CONF] path   = \"u:pa\" ss@caster:2101/M\"",
+      "expected": "[CONF] path   = \"u:***@caster:2101/M\""
+    },
+    {
+      "group": "password with a quote and a space after path=",
+      "line": "path = \"u:pa\\\" ss@caster:2101/M\"",
+      "expected": "path = \"u:***@caster:2101/M\""
+    },
+    {
+      "group": "password with a quote and a space after path=",
+      "line": "path = 'u:pa' ss@caster:2101/M'",
+      "expected": "path = 'u:***@caster:2101/M'"
+    },
+    {
+      "group": "password with a quote and a space after path=",
+      "line": "str1 open error path=\"u:pa ss@h:2101/M",
+      "expected": "str1 open error path=\"u:***@h:2101/M"
+    },
+    {
+      "group": "untouched path= values",
+      "line": "path = \"192.168.1.10:2101\" # a@b",
+      "expected": "path = \"192.168.1.10:2101\" # a@b"
     }
   ],
   "stream_args": [

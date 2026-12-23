@@ -20,7 +20,11 @@ _PLAIN_SCHEMES = {"file", "browser", "browser-serial"}
 # path=... in mrtk errors and trace lines ("str1 open error path=u:pass@addr"),
 # path = "..." in TOML. mrtk does not quote the value, so it may contain spaces
 # and is read to the end of the line; mrtk puts at most one path on a line.
-_PATH_VALUE = re.compile(r"""(\bpath\s*=\s*)("[^"]*"|'[^']*'|[^\s"'].*)""")
+# A quote ends the value only before a TOML delimiter, as it may be part of the
+# password.
+_PATH_VALUE = re.compile(
+    r"""(\bpath\s*=\s*)("[^"]*"(?=\s*(?:[,}\]#]|$))|'[^']*'(?=\s*(?:[,}\]#]|$))|\S.*)"""
+)
 # ?token=... / &api_key=... in URLs
 _QUERY_SECRET = re.compile(
     r"([?&](?:password|passwd|pass|pwd|token|access_token|api_key|apikey|key|secret)=)[^&\s]+",
@@ -63,7 +67,7 @@ def mask_stream_arg(arg: str) -> str:
 
 def _mask_path_value(m: re.Match[str]) -> str:
     value = m.group(2)
-    quote = value[0] if value[0] in ("'", '"') else ""
+    quote = value[0] if len(value) > 1 and value[0] in "'\"" and value[-1] == value[0] else ""
     inner = value[1:-1] if quote else value
     return f"{m.group(1)}{quote}{mask_stream_arg(inner)}{quote}"
 

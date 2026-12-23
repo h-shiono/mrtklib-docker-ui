@@ -26,9 +26,9 @@ you and you shared a log or an API response, change the password; see
 ### Fixed
 - The relay API returned the NTRIP password in clear text when the user name
   is an e-mail address, and part of it when it contains `@` (#258).
-- An NTRIP password with a space was not masked in the console log, in the
-  `path=` lines of `mrtk` errors and the trace view, and in the Monitor's
-  input path (#259).
+- An NTRIP password with a space was not masked in the console log (the start
+  line, and the configuration that Real-time prints), in the `path=` lines of
+  `mrtk` errors and the trace view, and in the Monitor's input path (#259).
 - An NTRIP Server password (`:passwd@`, no user name) is masked in logs and in
   the path field (#255, contributed by @yasunorioi).
 - Streams: a password restored as `***` after a page reload shows as an empty
