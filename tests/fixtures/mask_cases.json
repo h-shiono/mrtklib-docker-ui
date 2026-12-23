@@ -240,6 +240,36 @@
       "group": "escaped quote in a TOML string",
       "line": "temp_password = \"C:\\dir\\\"",
       "expected": "temp_password = \"***\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"private tail\\\" /workspace/start.sh\"",
+      "expected": "start_cmd = \"PASSWORD=\\\"***\\\" /workspace/start.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"a\\\\\\\"b c\\\" run.sh\"",
+      "expected": "start_cmd = \"PASSWORD=\\\"***\\\" run.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"a\\\\\\\\\\\" run.sh --name \\\"b c\\\"\"",
+      "expected": "start_cmd = \"PASSWORD=\\\"***\\\" run.sh --name \\\"b c\\\"\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"TOKEN=\\\"a b\\\" API_KEY=\\\"c d\\\" run.sh\"",
+      "expected": "start_cmd = \"TOKEN=\\\"***\\\" API_KEY=\\\"***\\\" run.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD='a\\\" b' run.sh\"",
+      "expected": "start_cmd = \"PASSWORD='***' run.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"a b run.sh\"",
+      "expected": "start_cmd = \"PASSWORD=***\""
     }
   ],
   "stream_args": [

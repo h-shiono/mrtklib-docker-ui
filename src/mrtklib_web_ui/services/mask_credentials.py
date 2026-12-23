@@ -31,9 +31,11 @@ _QUERY_SECRET = re.compile(
     re.IGNORECASE,
 )
 # password = "...", api_key: '...' (TOML / config dumps); the key may carry a
-# prefix such as `user_password` or `GSI_PASSWORD`.
+# prefix such as `user_password` or `GSI_PASSWORD`. The first form is a quoted
+# value inside a TOML string, where its quotes are escaped:
+# start_cmd = "PASSWORD=\"a b\" run.sh"; a quote in the value itself is \\\".
 _ASSIGNED_SECRET = re.compile(
-    r"""(\b\w*(?:password|passwd|token|api_key|apikey|secret)\w*\s*[=:]\s*)("(?:[^"\\]|\\.)*"|"[^"]*"|'[^']*'|[^\s,&]+)""",
+    r"""(\b\w*(?:password|passwd|token|api_key|apikey|secret)\w*\s*[=:]\s*)(\\"(?:\\\\(?:\\.|[^"\\])|\\[^"\\]|[^"\\])*(?:\\"|(?="|$))|"(?:[^"\\]|\\.)*"|"[^"]*"|'[^']*'|[^\s,&]+)""",
     re.IGNORECASE,
 )
 # "Authorization: Bearer|Basic <value>", or a bare "Bearer <long token>".
@@ -47,7 +49,9 @@ _AUTH_HEADER = re.compile(
 
 def _mask_assigned(m: re.Match[str]) -> str:
     value = m.group(2)
-    quote = value[0] if value[:1] in ("'", '"') else ""
+    quote = next((q for q in ('\\"', '"', "'") if value.startswith(q)), "")
+    if len(value) < 2 * len(quote) or not value.endswith(quote):
+        quote = ""
     return f"{m.group(1)}{quote}***{quote}"
 
 

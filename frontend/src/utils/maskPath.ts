@@ -65,9 +65,10 @@ export function maskLogLine(line: string): string {
       (_, key) => `${key}***`,
     )
     .replace(
-      /(\b\w*(?:password|passwd|token|api_key|apikey|secret)\w*\s*[=:]\s*)("(?:[^"\\]|\\.)*"|"[^"]*"|'[^']*'|[^\s,&]+)/gi,
+      /(\b\w*(?:password|passwd|token|api_key|apikey|secret)\w*\s*[=:]\s*)(\\"(?:\\\\(?:\\.|[^"\\])|\\[^"\\]|[^"\\])*(?:\\"|(?="|$))|"(?:[^"\\]|\\.)*"|"[^"]*"|'[^']*'|[^\s,&]+)/gi,
       (_, key, value: string) => {
-        const q = value[0] === '"' || value[0] === "'" ? value[0] : '';
+        // \" : a quoted value inside a TOML string (see the backend)
+        const q = /^(\\"|["'])[\s\S]*\1$/.exec(value)?.[1] ?? '';
         return `${key}${q}***${q}`;
       },
     )
