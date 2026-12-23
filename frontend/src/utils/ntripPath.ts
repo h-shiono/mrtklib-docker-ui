@@ -54,10 +54,41 @@ export function ntripFieldVisibility(type: StreamType): {
 }
 
 /**
+ * `mrtk`'s decodetcppath URL-decodes the user and password of a path, so a
+ * literal '%' a user types must reach it as '%25'. We percent-encode on compose
+ * and decode on parse, for the user and password only — host, port and mount
+ * carry no credentials. The user also encodes ':' (`%3A`) so it is not read as
+ * the user/password split; the password needs no ':' encoding (it is everything
+ * after the first ':'). '@' and '/' stay literal — the split grammar below
+ * already disambiguates them, and keeping them readable matches str2str paths.
+ */
+function encodeUser(s: string): string {
+  return s.replace(/%/g, '%25').replace(/:/g, '%3A');
+}
+
+function encodePassword(s: string): string {
+  return s.replace(/%/g, '%25');
+}
+
+/** Inverse of the encoders: decode runs of %XX as UTF-8, so a multibyte escape
+ *  like '%C3%A9' is 'é' (not 'Ã©' from decoding each byte on its own). A
+ *  malformed or non-UTF-8 escape run is left exactly as typed. */
+function decodeCred(s: string): string {
+  return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
+/**
  * Split an NTRIP path string into fields. Mirrors the credential-masking
  * grammar (services/mask_credentials.py): the user/password token runs to the
  * LAST '@', so a password containing '@' or '/' is kept whole; within it the
- * user is everything before the FIRST ':'. Best effort — an unparseable path
+ * user is everything before the FIRST ':'. The user and password are
+ * percent-decoded (see encodeCred). Best effort — an unparseable path
  * round-trips through `host` unchanged.
  */
 export function parseNtripPath(path: string): NtripFields {
@@ -73,10 +104,10 @@ export function parseNtripPath(path: string): NtripFields {
     rest = path.slice(at + 1);
     const colon = userinfo.indexOf(':');
     if (colon >= 0) {
-      user = userinfo.slice(0, colon);
-      password = userinfo.slice(colon + 1);
+      user = decodeCred(userinfo.slice(0, colon));
+      password = decodeCred(userinfo.slice(colon + 1));
     } else {
-      user = userinfo;
+      user = decodeCred(userinfo);
     }
   }
 
@@ -109,7 +140,8 @@ export function composeNtripPath(fields: NtripFields): string {
 
   let userinfo = '';
   if (user || password) {
-    userinfo = (password ? `${user}:${password}` : user) + '@';
+    const u = encodeUser(user);
+    userinfo = (password ? `${u}:${encodePassword(password)}` : u) + '@';
   }
 
   let hostport = host;

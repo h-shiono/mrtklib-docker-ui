@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ClipboardEvent } from 'react';
 import { PasswordInput, Stack, TextInput } from '@mantine/core';
 import type { StreamType } from '../../types/streamConfig';
 import {
@@ -20,6 +20,9 @@ interface NtripPathFieldsProps {
 }
 
 const inputStyles = { input: { fontFamily: MONO } } as const;
+
+/** A leading stream scheme on a pasted path: ntrip:// , ntrips:// , ntripc:// */
+const NTRIP_SCHEME = /^ntrip[sc]?:\/\//i;
 
 /**
  * Structured editor for an NTRIP stream path. The canonical model stays a
@@ -54,6 +57,28 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
 
   const { user: showUser, host: showHost } = ntripFieldVisibility(type);
 
+  // Pasting a whole path into Host splits it across the fields, so a pasted
+  // password does not stay in plain text in the Host box (MaskedPathInput used
+  // to mask it). The text is trimmed (a copied line's trailing newline would
+  // otherwise land in the mountpoint) and a leading stream scheme is dropped
+  // (paths are shown as `ntrip://…`). A bare hostname has nothing to split and
+  // falls through to the normal paste.
+  const handleHostPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData('text').trim().replace(NTRIP_SCHEME, '');
+    const parsed = parseNtripPath(text);
+    if (!(parsed.port || parsed.mount || parsed.user || parsed.password)) return;
+    e.preventDefault();
+    // Only overwrite the fields the paste carries, so `host:port` keeps an
+    // existing user / password / mountpoint. A field this type hides is left.
+    const patch: Partial<NtripFields> = {};
+    if (parsed.host) patch.host = parsed.host;
+    if (parsed.port) patch.port = parsed.port;
+    if (parsed.mount) patch.mount = parsed.mount;
+    if (parsed.password) patch.password = parsed.password;
+    if (parsed.user && showUser) patch.user = parsed.user;
+    update(patch);
+  };
+
   // A restored `***` password shows as an empty field asking for a re-entry,
   // not as dots that look saved. `***` stays in `fields.password` (and so in
   // the composed path) until the user types a real one, so App.tsx's
@@ -69,6 +94,7 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
             placeholder="caster.example"
             value={fields.host}
             onChange={(e) => update({ host: e.currentTarget.value })}
+            onPaste={handleHostPaste}
             disabled={disabled}
             styles={inputStyles}
           />
