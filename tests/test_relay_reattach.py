@@ -64,6 +64,28 @@ def test_log_history_and_exit_status_are_kept(pm):
     assert states == [("r1", "stopped")]
 
 
+def test_a_password_with_a_space_is_not_logged(pm):
+    sent = []
+
+    async def on_log(pid, line):
+        sent.append(line)
+
+    pm.set_log_callback(on_log)
+
+    async def run():
+        await pm.start(
+            "str2str",
+            ["-in", "ntrip://u:pa ss@h:2101/M", "-out", "ntrips://:p@s -out s@c:2101/N"],
+            process_id="r1",
+        )
+        await pm.stop("r1", timeout=2)
+
+    asyncio.run(run())
+    start = "[SYSTEM] Starting: mrtk relay -in ntrip://u:***@h:2101/M -out ntrips://:***@c:2101/N"
+    assert pm.get_log("r1")[0] == start
+    assert sent[0] == start
+
+
 def test_natural_exit_broadcasts_status(monkeypatch):
     pm = ProcessManager()
     monkeypatch.setattr(pm, "SUBCOMMAND_MAP", {"str2str": "relay"})

@@ -343,6 +343,17 @@ def test_relay_start_line_is_masked():
     assert "ntrip://user:***@caster:2101/MNT" in mask_log_line(line)
 
 
+def test_input_password_with_a_space_is_masked_in_the_status(relay, client):
+    r = client.post("/api/stream-monitor/start", json={
+        "input": {"type": "ntripcli", "path": "u:pa ss@localhost:1/M"}})
+    assert r.status_code == 200, r.text
+    try:
+        status = client.get("/api/stream-monitor/status").json()
+    finally:
+        client.post("/api/stream-monitor/stop", json={})
+    assert status["input"] == "ntrip://u:***@localhost:1/M"
+
+
 def test_a_stalled_client_cannot_block_the_broadcast():
     from mrtklib_web_ui.api.message_hub import CLIENT_QUEUE_MAX, MessageHub, _Client
 

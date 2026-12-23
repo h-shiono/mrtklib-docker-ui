@@ -36,15 +36,29 @@ export function hasMaskedPassword(path: string): boolean {
   return colon >= 0 && userinfo.slice(colon + 1) === MASKED_PASSWORD;
 }
 
+/** Mask the password of one whole stream argument ("ntrip://user:pass@..." or
+ *  only its path). Mirrors the backend's mask_stream_arg: local paths and
+ *  Browser serial port names have no credentials. */
+export function maskStreamArg(arg: string): string {
+  const [prefix, scheme] = /^([\w-]+):\/\//.exec(arg) ?? ['', ''];
+  if (arg.startsWith('/') || ['file', 'browser', 'browser-serial'].includes(scheme)) return arg;
+  return prefix + arg.slice(prefix.length).replace(/^([^:]*):([\s\S]*)@/, (_, user) => `${user}:${MASKED_PASSWORD}@`);
+}
+
 /**
  * Mask credentials in a full log line. Mirrors the backend's
  * services/mask_credentials.py (the backend masks before broadcasting; this
  * is a second line of defence for lines composed in the browser):
  * user:pass@ (password up to the last '@', may contain '/'), secret query parameters,
- * secret-looking assignments, and Authorization Bearer/Basic values.
+ * secret-looking assignments, and Authorization Bearer/Basic values. A password
+ * with a space is recognised only in "path=..." (see the backend).
  */
 export function maskLogLine(line: string): string {
   return line
+    .replace(/(\bpath\s*=\s*)("[^"]*"|'[^']*'|[^\s"'].*)/g, (_, key, value: string) => {
+      const q = value[0] === '"' || value[0] === "'" ? value[0] : '';
+      return `${key}${q}${maskStreamArg(q ? value.slice(1, -1) : value)}${q}`;
+    })
     .replace(/(?:^|(?<=[\s"'=])|(?<=\/\/))([^:/\s"']*):(?!\/\/)(\S*)@/g, (_, user) => `${user}:***@`)
     .replace(
       /([?&](?:password|passwd|pass|pwd|token|access_token|api_key|apikey|key|secret)=)[^&\s]+/gi,
