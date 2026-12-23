@@ -163,4 +163,14 @@ describe('NtripPathFields', () => {
     expect(host().value).toBe('h');
     expect(path()).toBe('h:2101/M');
   });
+
+  it('strips a scheme from a scheme+host paste without touching other fields', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" initial="old:2101/MOUNT" />);
+    await user.click(host());
+    await user.paste('ntrip://caster.example');
+    expect(host().value).toBe('caster.example'); // not 'ntrip://caster.example'
+    expect(port().value).toBe('2101');
+    expect(mount().value).toBe('MOUNT');
+  });
 });
