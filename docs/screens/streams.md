@@ -14,6 +14,13 @@ where receivers are configured, and where CLAS to RTCM3 runs.
   serves it to the relay. Such a stream can be saved, sent to `mrtk run` and
   configured like any receiver; it stops when the tab closes or reloads. See
   [Serial devices](../getting-started/serial.md).
+- **Outputs**: serial, TCP client or server, file, and two NTRIP roles.
+  **NTRIP Server** pushes the stream to a mountpoint on a caster. **NTRIP
+  Caster** makes the relay itself a caster that NTRIP clients connect to; its
+  port has to be published from the container, see
+  [Security](../deployment/security.md#threat-model).
+- **NTRIP fields**: host, port, mountpoint, user and password are entered
+  separately. NTRIP Server has no user name, and NTRIP Caster no host.
 - **Saving**: a file output (with the `::T` and `::S=` options) is
   restart-safe. If the file already exists, or another relay writes it, the
   relay writes to `_2`, `_3`, … instead of overwriting it.
@@ -23,6 +30,8 @@ where receivers are configured, and where CLAS to RTCM3 runs.
   [Monitor](monitor.md) can watch the same stream (Monitor input type
   **Streams**).
 - Running relays are restored after a page reload, and can still be stopped.
+  Their NTRIP passwords are not sent back to the page, so enter them again
+  before the next start.
 
 ## The selected stream
 

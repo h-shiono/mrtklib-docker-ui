@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-23
+
+No configuration change is needed to upgrade from 0.5.0.
+
+**NTRIP passwords could appear in clear text** in v0.5.0 and earlier: in the
+relay API's responses if the user name is an e-mail address or the password
+contains `@`, and in logs if the password contains a space. If that applies to
+you and you shared a log or an API response, change the password; see
+[the release notes](docs/releases/release-notes-v0.5.1.md).
+
+### Added
+- Streams: **NTRIP Server** and **NTRIP Caster** outputs (#255, contributed by
+  @yasunorioi), to push a stream to a caster or to serve it to NTRIP clients.
+- Streams: separate Host / Port / Mountpoint / User / Password fields for the
+  NTRIP types instead of one path (#256, #257, contributed by @yasunorioi). The
+  password has a show / hide button, and the fields start empty.
+
+### Fixed
+- The relay API returned the NTRIP password in clear text when the user name
+  is an e-mail address, and part of it when it contains `@` (#258).
+- An NTRIP password with a space was not masked in the console log (the start
+  line, and the configuration that Real-time prints), in the `path=` lines of
+  `mrtk` errors and the trace view, and in the Monitor's input path (#259).
+- An NTRIP Server password (`:passwd@`, no user name) is masked in logs and in
+  the path field (#255, contributed by @yasunorioi).
+- Streams: a password restored as `***` after a page reload shows as an empty
+  field to fill in again, and cannot be sent as part of a new one (#257,
+  contributed by @yasunorioi).
+- Streams: "Target in use, writing to …" was logged for any output with a
+  password; it now appears for renumbered files only.
+
 ## [0.5.0] - 2026-12-02
 
 First release without the `-alpha` suffix. The Docker image is also

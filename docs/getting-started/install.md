@@ -20,10 +20,10 @@ runs them natively).
 
     ```bash
     # Docker Hub
-    docker pull hatognss/mrtklib-docker-ui:0.5.0
+    docker pull hatognss/mrtklib-docker-ui:0.5.1
 
     # or GitHub Container Registry
-    docker pull ghcr.io/h-shiono/mrtklib-docker-ui:0.5.0
+    docker pull ghcr.io/h-shiono/mrtklib-docker-ui:0.5.1
     ```
 
     The tag `latest` is the newest release, and `0.5` the newest v0.5.x.
@@ -45,7 +45,7 @@ runs them natively).
       -v "$(pwd)/workspace:/workspace:rw" \
       -v "$(pwd)/data:/data:ro" \
       -e PUID="$(id -u)" -e PGID="$(id -g)" \
-      hatognss/mrtklib-docker-ui:0.5.0
+      hatognss/mrtklib-docker-ui:0.5.1
     ```
 
 4. **Open the UI** at <http://localhost:8080>.

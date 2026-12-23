@@ -55,8 +55,8 @@ export function maskStreamArg(arg: string): string {
  */
 export function maskLogLine(line: string): string {
   return line
-    .replace(/(\bpath\s*=\s*)("[^"]*"|'[^']*'|[^\s"'].*)/g, (_, key, value: string) => {
-      const q = value[0] === '"' || value[0] === "'" ? value[0] : '';
+    .replace(/(\bpath\s*=\s*)("[^"]*"(?=\s*(?:[,}\]#]|$))|'[^']*'(?=\s*(?:[,}\]#]|$))|\S.*)/g, (_, key, value: string) => {
+      const q = /^(["']).*\1$/.exec(value)?.[1] ?? '';
       return `${key}${q}${maskStreamArg(q ? value.slice(1, -1) : value)}${q}`;
     })
     .replace(/(?:^|(?<=[\s"'=])|(?<=\/\/))([^:/\s"']*):(?!\/\/)(\S*)@/g, (_, user) => `${user}:***@`)

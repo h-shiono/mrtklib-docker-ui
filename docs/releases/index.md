@@ -3,8 +3,9 @@
 Each release is a git tag and a Docker image with the same version on
 [Docker Hub](https://hub.docker.com/r/hatognss/mrtklib-docker-ui) and
 [GHCR](https://github.com/h-shiono/mrtklib-docker-ui/pkgs/container/mrtklib-docker-ui).
-Minor releases (v0.4.0, v0.5.0, …) are also published as
-[GitHub Releases](https://github.com/h-shiono/mrtklib-docker-ui/releases).
+From v0.5.0 on, every release is also published as a
+[GitHub Release](https://github.com/h-shiono/mrtklib-docker-ui/releases);
+before that, only the minor ones were.
 A change that needs something from you when you upgrade comes in a minor
 release, with an upgrade note.
 
@@ -35,4 +36,5 @@ site. For earlier versions, see the
 | **v0.4.7-alpha** | Stream Monitor: two streams with overlaid 2D / ENU / Map, Message tab, Real-time style layout; 2D plot with range rings around the reference; ENU chart options |
 | **v0.4.8-alpha** | One design system across the app: colours, type scale, 30 px form rows, shared log view and toolbars; raw streams saved in Stream Relay (restart-safe files, receive-only streams), Stream Monitor reads a running relay; CLAS Pipeline renamed CLAS to RTCM3; Conversion moved into Tools |
 | **v0.4.9-alpha** | Receiver configuration on the Streams page (Septentrio mosaic-X5 / CLAS / G5, u-blox ZED-F9P / NEO-D9C): output grids with presets, settings read back, save to boot; Messages / Console tabs per stream; Browser serial input (Web Serial); Stream Relay renamed Streams, Stream Monitor renamed Monitor |
-| **[v0.5.0](release-notes-v0.5.0.md)** (current) | First release without `-alpha`: the UI answers on this computer only by default, optional access token, header status, read-only settings while running, lossless TOML import, Post-processing Stop, MRTKLIB 0.7.19, CLAS to RTCM3 over Browser serial, documentation site |
+| **[v0.5.0](release-notes-v0.5.0.md)** | First release without `-alpha`: the UI answers on this computer only by default, optional access token, header status, read-only settings while running, lossless TOML import, Post-processing Stop, MRTKLIB 0.7.19, CLAS to RTCM3 over Browser serial, documentation site |
+| **[v0.5.1](release-notes-v0.5.1.md)** (current) | NTRIP passwords masked for e-mail user names and passwords with `@` or a space; NTRIP Server and NTRIP Caster outputs, separate NTRIP fields in Streams |
