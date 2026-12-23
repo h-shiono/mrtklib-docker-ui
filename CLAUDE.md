@@ -11,7 +11,7 @@ conversion, and data tools from a browser without compiling anything.
 - **Unified binary:** `mrtk` with subcommands (`post`, `run`, `relay`,
   `convert`, `ssr2obs`, `ssr2osr`, `bias`, `dump`, `cssr2rtcm3`,
   `l6extract`)
-- **UI version:** v0.5.0 (the first release without the alpha suffix)
+- **UI version:** v0.5.1
 
 ## Tech Stack
 
