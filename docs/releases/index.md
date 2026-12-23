@@ -3,8 +3,9 @@
 Each release is a git tag and a Docker image with the same version on
 [Docker Hub](https://hub.docker.com/r/hatognss/mrtklib-docker-ui) and
 [GHCR](https://github.com/h-shiono/mrtklib-docker-ui/pkgs/container/mrtklib-docker-ui).
-Minor releases (v0.4.0, v0.5.0, …) are also published as
-[GitHub Releases](https://github.com/h-shiono/mrtklib-docker-ui/releases).
+From v0.5.0 on, every release is also published as a
+[GitHub Release](https://github.com/h-shiono/mrtklib-docker-ui/releases);
+before that, only the minor ones were.
 A change that needs something from you when you upgrade comes in a minor
 release, with an upgrade note.
 
