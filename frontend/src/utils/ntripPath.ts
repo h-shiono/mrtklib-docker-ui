@@ -55,18 +55,32 @@ export function ntripFieldVisibility(type: StreamType): {
 
 /**
  * `mrtk`'s decodetcppath URL-decodes the user and password of a path, so a
- * literal '%' a user types must reach it as '%25'. We percent-encode '%' when
- * composing and decode %XX when parsing, for the user and password only — the
- * host, port and mount carry no credentials. The other delimiters ('@', ':',
- * '/') are already disambiguated by the split grammar below, so they are left
- * as-is to keep the path readable.
+ * literal '%' a user types must reach it as '%25'. We percent-encode on compose
+ * and decode on parse, for the user and password only — host, port and mount
+ * carry no credentials. The user also encodes ':' (`%3A`) so it is not read as
+ * the user/password split; the password needs no ':' encoding (it is everything
+ * after the first ':'). '@' and '/' stay literal — the split grammar below
+ * already disambiguates them, and keeping them readable matches str2str paths.
  */
-function encodeCred(s: string): string {
+function encodeUser(s: string): string {
+  return s.replace(/%/g, '%25').replace(/:/g, '%3A');
+}
+
+function encodePassword(s: string): string {
   return s.replace(/%/g, '%25');
 }
 
+/** Inverse of the encoders: decode runs of %XX as UTF-8, so a multibyte escape
+ *  like '%C3%A9' is 'é' (not 'Ã©' from decoding each byte on its own). A
+ *  malformed or non-UTF-8 escape run is left exactly as typed. */
 function decodeCred(s: string): string {
-  return s.replace(/%([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
 }
 
 /**
@@ -126,8 +140,8 @@ export function composeNtripPath(fields: NtripFields): string {
 
   let userinfo = '';
   if (user || password) {
-    const u = encodeCred(user);
-    userinfo = (password ? `${u}:${encodeCred(password)}` : u) + '@';
+    const u = encodeUser(user);
+    userinfo = (password ? `${u}:${encodePassword(password)}` : u) + '@';
   }
 
   let hostport = host;

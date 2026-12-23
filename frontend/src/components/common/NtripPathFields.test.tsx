@@ -130,4 +130,37 @@ describe('NtripPathFields', () => {
     expect(mount().value).toBe('MOUNT');
     expect(path()).toBe('user:secret@caster.example:2101/MOUNT');
   });
+
+  it('pasting host:port keeps the other fields (no wipe)', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" initial="user:secret@old:2101/MOUNT" />);
+    await user.click(host());
+    await user.paste('new.example:2102');
+    expect(path()).toBe('user:secret@new.example:2102/MOUNT');
+  });
+
+  it('trims a trailing newline so it does not land in the mountpoint', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" />);
+    await user.click(host());
+    await user.paste('user:secret@h:2101/M\n');
+    expect(path()).toBe('user:secret@h:2101/M');
+  });
+
+  it('strips an ntrip:// scheme before splitting', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" />);
+    await user.click(host());
+    await user.paste('ntrip://user:secret@h:2101/M');
+    expect(path()).toBe('user:secret@h:2101/M');
+  });
+
+  it('strips a scheme from a host-only path', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" />);
+    await user.click(host());
+    await user.paste('ntrips://h:2101/M');
+    expect(host().value).toBe('h');
+    expect(path()).toBe('h:2101/M');
+  });
 });
