@@ -173,4 +173,16 @@ describe('NtripPathFields', () => {
     expect(port().value).toBe('2101');
     expect(mount().value).toBe('MOUNT');
   });
+
+  it('inserts a bare host fragment at the cursor instead of replacing', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" initial="caster.:2101/M" />);
+    const h = host();
+    await user.click(h); // caret at the end of "caster."
+    // A copied fragment often carries a trailing newline; trimming alone must
+    // not hijack the paste and replace the whole field.
+    await user.paste('example.com\n');
+    expect(h.value).toContain('caster.example.com'); // inserted, not replaced
+    expect(port().value).toBe('2101');
+  });
 });
