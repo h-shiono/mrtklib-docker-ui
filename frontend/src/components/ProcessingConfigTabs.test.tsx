@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ProcessingConfigPanel } from './ProcessingConfigTabs';
+import { ProcessingConfigPanel, TomlDrawer } from './ProcessingConfigTabs';
 import { DEFAULT_MRTK_POST_CONFIG } from '../types/mrtkPostConfig';
 import { renderWithMantine } from '../test/render';
 
@@ -114,5 +114,21 @@ describe('ProcessingConfigPanel read-only (#203)', () => {
     expect(screen.queryByText('Locked while running. Stop to edit.')).toBeNull();
     await user.type(screen.getByDisplayValue('/workspace/rover.obs'), 'x');
     expect(execution.onRoverFileChange).toHaveBeenCalled();
+  });
+});
+
+describe('TOML Preview', () => {
+  it('escapes strings like the backend (#263)', async () => {
+    const d = DEFAULT_MRTK_POST_CONFIG;
+    renderWithMantine(
+      <TomlDrawer
+        opened
+        onClose={vi.fn()}
+        config={{ ...d, server: { ...d.server, startCmd: 'say "hi" \\t' } }}
+        streams={{ 'log.stream1': { type: 'file', path: '/workspace/a"b.log', format: '' } }}
+      />,
+    );
+    expect(await screen.findByText('"say \\"hi\\" \\\\t"')).toBeInTheDocument();
+    expect(screen.getByText('"/workspace/a\\"b.log"')).toBeInTheDocument();
   });
 });

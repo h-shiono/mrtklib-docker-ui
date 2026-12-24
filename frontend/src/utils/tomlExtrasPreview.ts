@@ -5,6 +5,7 @@
  * with credentials masked.
  */
 import { maskLogLine } from './maskPath';
+import { tomlString } from './tomlString';
 
 type AnyDict = Record<string, unknown>;
 
@@ -12,12 +13,13 @@ function isPlainObject(v: unknown): v is AnyDict {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-const key = (k: string) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
+const key = (k: string) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : tomlString(k));
 
 function value(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(value).join(', ')}]`;
   if (isPlainObject(v)) return `{${Object.entries(v).map(([k, x]) => `${key(k)} = ${value(x)}`).join(', ')}}`;
-  // A JSON string, number or boolean is valid TOML.
+  if (typeof v === 'string') return tomlString(v);
+  // A JSON number or boolean is valid TOML.
   return JSON.stringify(v);
 }
 

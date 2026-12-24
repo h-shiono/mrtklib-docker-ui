@@ -63,6 +63,7 @@ import { optionName } from '../config/optionMeta';
 import { maskPath } from '../utils/maskPath';
 import { extrasPreviewLines } from '../utils/tomlExtrasPreview';
 import { unownedExtras } from '../utils/tomlImport';
+import { tomlString } from '../utils/tomlString';
 
 // ─── Sub-components ────────────────────────────────────────────────────────
 
@@ -3132,7 +3133,7 @@ export function TomlDrawer({ config, opened, onClose, streams }: { config: MrtkP
     config.positioning.positioningMode === 'vrs-rtk';
 
   const tomlPreview = useMemo(() => {
-    const _s = (v: string) => `"${v}"`;
+    const _s = tomlString;
     const _b = (v: boolean) => v ? 'true' : 'false';
     const _f = (v: number) => v !== 0 && Math.abs(v) < 0.001 ? v.toExponential(2) : String(v);
     const p = config.positioning;

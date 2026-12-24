@@ -220,6 +220,56 @@
       "group": "untouched path= values",
       "line": "path = \"192.168.1.10:2101\" # a@b",
       "expected": "path = \"192.168.1.10:2101\" # a@b"
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "path = \"u:pa\\\",ss@caster:2101/M\"",
+      "expected": "path = \"u:***@caster:2101/M\""
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "{ path = \"u:pa\\\"} ss@h:2101/M\", type = \"ntripcli\" }",
+      "expected": "{ path = \"u:***@h:2101/M\", type = \"ntripcli\" }"
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "passwd = \"pa\\\"ss, x\"",
+      "expected": "passwd = \"***\""
+    },
+    {
+      "group": "escaped quote in a TOML string",
+      "line": "temp_password = \"C:\\dir\\\"",
+      "expected": "temp_password = \"***\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"private tail\\\" /workspace/start.sh\"",
+      "expected": "start_cmd = \"PASSWORD=\\\"***\\\" /workspace/start.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"a\\\\\\\"b c\\\" run.sh\"",
+      "expected": "start_cmd = \"PASSWORD=\\\"***\\\" run.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"a\\\\\\\\\\\" run.sh --name \\\"b c\\\"\"",
+      "expected": "start_cmd = \"PASSWORD=\\\"***\\\" run.sh --name \\\"b c\\\"\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"TOKEN=\\\"a b\\\" API_KEY=\\\"c d\\\" run.sh\"",
+      "expected": "start_cmd = \"TOKEN=\\\"***\\\" API_KEY=\\\"***\\\" run.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD='a\\\" b' run.sh\"",
+      "expected": "start_cmd = \"PASSWORD='***' run.sh\""
+    },
+    {
+      "group": "quoted value inside a TOML string",
+      "line": "start_cmd = \"PASSWORD=\\\"a b run.sh\"",
+      "expected": "start_cmd = \"PASSWORD=***\""
     }
   ],
   "stream_args": [

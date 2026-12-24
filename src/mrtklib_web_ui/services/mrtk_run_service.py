@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from mrtklib_web_ui.paths import WORKSPACE_ROOT
 from mrtklib_web_ui.services.mask_credentials import mask_log_line, mask_stream_arg
+from mrtklib_web_ui.services.private_toml import toml_string
 from mrtklib_web_ui.services.stream_lines import iter_lines
 from mrtklib_web_ui.services.trace_tail import TraceTailer
 
@@ -602,8 +603,7 @@ class MrtkRunService:
 
         lines = [lines_str]
 
-        def _s(v: str) -> str:
-            return f'"{v}"'
+        _s = toml_string
 
         def _stream_section(section: str, s: StreamConfigModel):
             lines.append(f"[{section}]")
@@ -1078,6 +1078,11 @@ class MrtkRunService:
                 text = line.strip()
                 if text and self._log_callback:
                     await self._log_callback(f"[STDERR] {text}")
+                    if "defaults used" in text:
+                        await self._log_callback(
+                            "[ERROR] mrtk could not read the generated config and runs with its "
+                            "defaults: none of the settings apply, streams included."
+                        )
         except asyncio.CancelledError:
             pass
         except Exception as e:
