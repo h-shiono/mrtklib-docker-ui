@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Center, Code, Group, Paper, PasswordInput, Stack, Text } from '@mantine/core';
-import { IconSatellite } from '@tabler/icons-react';
 import * as authApi from '../api/auth';
 import { AuthContext, type AuthContextValue } from '../hooks/useAuth';
 import { FONT_SIZE } from '../utils/typography';
+import { MrtklibLogo } from './common/MrtklibLogo';
 
 /**
  * - `checking`: the first status request is out; nothing is shown
@@ -109,7 +109,7 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
       <Paper component="form" onSubmit={submit} p="lg" w={360} maw="100%">
         <Stack gap="md">
           <Group gap={9} wrap="nowrap">
-            <IconSatellite size={22} />
+            <MrtklibLogo size={24} />
             <Text component="h1" fw={600} size="sm" m={0}>
               MRTKLIB Console
             </Text>
