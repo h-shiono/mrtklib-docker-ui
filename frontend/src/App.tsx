@@ -23,7 +23,6 @@ import {
 import {
   IconSun,
   IconMoon,
-  IconSatellite,
   IconPlayerPlay,
   IconPlayerStop,
   IconRefresh,
@@ -39,6 +38,7 @@ import { RealTimeProcessing, type RtLiveStatus } from './components/RealTimeProc
 import { qualityColor, qualityLabel, qualityTextColor } from './utils/quality';
 import { liveState, STATUS_COLOR, type LiveState } from './utils/status';
 import { LiveDot } from './components/common/LiveDot';
+import { MrtklibLogo } from './components/common/MrtklibLogo';
 import { FailureCause } from './components/common/FailureCause';
 import { lastErrorLine } from './utils/logSeverity';
 import { useApiHealth } from './hooks/useApiHealth';
@@ -1638,7 +1638,7 @@ function App() {
           {/* Brand + primary mode switch */}
           <Group gap="md" wrap="nowrap">
             <Group gap={9} wrap="nowrap">
-              <IconSatellite size={22} />
+              <MrtklibLogo size={24} />
               {/* Name only from md: below it the header buttons need the room. */}
               <Text fw={600} size="sm" visibleFrom="md" style={{ whiteSpace: 'nowrap' }}>
                 MRTKLIB Console

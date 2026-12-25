@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+- The app and the documentation site show the MRTKLIB logo in the header and as
+  the browser tab icon.
+
 ### Fixed
 - Strings in the generated TOML are escaped (#263). A `"` or `\` in an NTRIP
   password or another text option made the file invalid, and `mrtk run` then

@@ -1,11 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#13161A"/>
-  <g transform="translate(4 4)" fill="none" stroke="#ECEEF1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3.707 6.293l2.586 -2.586a1 1 0 0 1 1.414 0l5.586 5.586a1 1 0 0 1 0 1.414l-2.586 2.586a1 1 0 0 1 -1.414 0l-5.586 -5.586a1 1 0 0 1 0 -1.414" />
-    <path d="M6 10l-3 3l3 3l3 -3" />
-    <path d="M10 6l3 -3l3 3l-3 3" />
-    <path d="M12 12l1.5 1.5" />
-    <path d="M14.5 17a2.5 2.5 0 0 0 2.5 -2.5" />
-    <path d="M15 21a6 6 0 0 0 6 -6" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MRTKLIB">
+  <style>svg{color:#1f2937}@media (prefers-color-scheme:dark){svg{color:#ffffff}}</style>
+  <line x1="27.57" y1="35.40" x2="22.16" y2="48.29" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="27.57" y1="35.40" x2="41.07" y2="10.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="27.57" y1="35.40" x2="57.90" y2="35.85" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="27.57" y1="35.40" x2="6.10" y2="51.44" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="27.57" y1="35.40" x2="43.87" y2="53.99" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="27.57" y1="35.40" x2="41.26" y2="30.66" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="22.16" cy="48.29" r="2.9" fill="currentColor"/>
+  <circle cx="41.07" cy="10.01" r="2.9" fill="currentColor"/>
+  <circle cx="57.90" cy="35.85" r="2.9" fill="currentColor"/>
+  <circle cx="6.10" cy="51.44" r="2.9" fill="currentColor"/>
+  <circle cx="43.87" cy="53.99" r="2.9" fill="currentColor"/>
+  <circle cx="41.26" cy="30.66" r="2.9" fill="currentColor"/>
+  <circle cx="27.57" cy="35.40" r="3.2" fill="currentColor"/>
 </svg>
