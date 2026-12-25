@@ -59,14 +59,17 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
 
   // Pasting a whole path into Host splits it across the fields, so a pasted
   // password does not stay in plain text in the Host box (MaskedPathInput used
-  // to mask it). The text is trimmed (a copied line's trailing newline would
-  // otherwise land in the mountpoint) and a leading stream scheme is dropped
-  // (paths are shown as `ntrip://…`). A bare hostname has nothing to split and
-  // falls through to the normal paste.
+  // to mask it). The text is trimmed and a leading stream scheme is dropped
+  // (paths are shown as `ntrip://…`). We skip the normal paste only when the
+  // paste is a whole path to split, or a scheme was removed; a bare host
+  // fragment (only whitespace trimmed) falls through so it inserts at the
+  // cursor instead of replacing the whole field.
   const handleHostPaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('text').trim().replace(NTRIP_SCHEME, '');
+    const pasted = e.clipboardData.getData('text').trim();
+    const text = pasted.replace(NTRIP_SCHEME, '');
     const parsed = parseNtripPath(text);
-    if (!(parsed.port || parsed.mount || parsed.user || parsed.password)) return;
+    const compound = parsed.port || parsed.mount || parsed.user || parsed.password;
+    if (!compound && text === pasted) return;
     e.preventDefault();
     // Only overwrite the fields the paste carries, so `host:port` keeps an
     // existing user / password / mountpoint. A field this type hides is left.
