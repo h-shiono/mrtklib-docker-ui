@@ -11,6 +11,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   the browser tab icon.
 
 ### Fixed
+- Real-time: the bundled preset **QZSS MADOCA (PPP-Kinematic)** resolves the
+  ambiguities of Galileo, QZSS and BeiDou too (#269). It did so for GPS only,
+  so it fixed late or not at all. A preset you saved from it keeps the old
+  value: load the bundled preset again, or check all four constellations
+  under **PPP-AR Systems**.
+- Real-time: the bundled preset **QZSS CLAS (PPP-RTK)** uses QZSS L2 from
+  Septentrio receivers, and no longer names a Trimble receiver (#269).
 - Streams: the Septentrio receiver preset **MADOCA-PPP (QZSS L6E)** also outputs
   the GLONASS and BeiDou ephemerides (`GLONav`, `BDSNav`). The Real-time preset
   uses both constellations, but the receiver did not send their ephemerides.
