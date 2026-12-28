@@ -16,6 +16,7 @@ export const SEPTENTRIO_MODELS: SeptentrioModel[] = ['mosaic-G5', 'mosaic-X5', '
  *  MRTKLIB reads), and the receiver's own position, which the Monitor shows
  *  and #137 compares against. */
 const GPS_GAL_NAV = ['GPSNav', 'GALNav'];
+const ALL_NAV = ['GPSNav', 'GLONav', 'GALNav', 'BDSNav', 'QZSNav'];
 const POSITION = ['PVTGeodetic'];
 
 export type PresetId = 'raw' | 'clas' | 'madoca' | 'has' | 'b2b' | 'southpan';
@@ -46,7 +47,7 @@ export const SEPTENTRIO_PRESETS: SeptentrioPreset[] = [
   {
     id: 'madoca',
     label: 'MADOCA-PPP (QZSS L6E)',
-    description: 'Measurements, GPS / Galileo / QZSS ephemerides, the L6E messages and the L6D ionosphere (PRN 200/201).',
+    description: 'Measurements, the broadcast ephemerides of every constellation, the L6E messages and the L6D ionosphere (PRN 200/201).',
     models: ['mosaic-G5', 'mosaic-CLAS'],
   },
   {
@@ -90,7 +91,7 @@ function track(signals: string[], tracking: string | null | undefined): string[]
 /** The blocks a preset checks for `model`, given the tracked signals as last
  *  reported (`SignalTracking`), if read. */
 export function presetSelection(id: PresetId, model: SeptentrioModel, tracking?: string | null): PresetSelection {
-  const qzsL6 = (source: 'L6D' | 'L6E', g5Blocks: string[]): PresetSelection => {
+  const qzsL6 = (source: 'L6D' | 'L6E', g5Blocks: string[], nav: string[]): PresetSelection => {
     const commands = track(['QZSL6'], tracking);
     let l6 = g5Blocks;
     if (model === 'mosaic-CLAS') {
@@ -98,15 +99,16 @@ export function presetSelection(id: PresetId, model: SeptentrioModel, tracking?:
       commands.push(`setL6CLASSource, auto, ${source}`);
       l6 = ['QZSRawL6'];
     }
-    return { blocks: ['MeasEpoch', ...l6, ...GPS_GAL_NAV, 'QZSNav', ...POSITION], commands };
+    return { blocks: ['MeasEpoch', ...l6, ...nav, ...POSITION], commands };
   };
   let sel: PresetSelection;
   switch (id) {
     case 'clas':
-      sel = qzsL6('L6D', ['QZSRawL6D']);
+      sel = qzsL6('L6D', ['QZSRawL6D'], [...GPS_GAL_NAV, 'QZSNav']);
       break;
     case 'madoca':
-      sel = qzsL6('L6E', ['QZSRawL6E', 'QZSRawL6D']);
+      // The MADOCA-PPP positioning preset also uses GLONASS and BeiDou.
+      sel = qzsL6('L6E', ['QZSRawL6E', 'QZSRawL6D'], ALL_NAV);
       break;
     case 'has':
       sel = { blocks: ['MeasEpoch', 'GALRawCNAV', ...GPS_GAL_NAV, ...POSITION], commands: track(['GALE6BC'], tracking) };
@@ -120,7 +122,7 @@ export function presetSelection(id: PresetId, model: SeptentrioModel, tracking?:
       sel = { blocks: ['MeasEpoch', 'GEORawL5', ...GPS_GAL_NAV, ...POSITION], commands: track(['GEOL5', 'GPSL5', 'GALE5a'], tracking) };
       break;
     default:
-      sel = { blocks: ['MeasEpoch', 'GPSNav', 'GLONav', 'GALNav', 'BDSNav', 'QZSNav', ...POSITION], commands: [] };
+      sel = { blocks: ['MeasEpoch', ...ALL_NAV, ...POSITION], commands: [] };
   }
   sel.commands.push('setSatelliteTracking, all');
   return sel;
