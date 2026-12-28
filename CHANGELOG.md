@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   the browser tab icon.
 
 ### Fixed
+- Streams: the Septentrio receiver preset **MADOCA-PPP (QZSS L6E)** also outputs
+  the GLONASS and BeiDou ephemerides (`GLONav`, `BDSNav`). The Real-time preset
+  uses both constellations, but the receiver did not send their ephemerides.
+  Apply the preset again and save it to boot to add them.
 - Strings in the generated TOML are escaped (#263). A `"` or `\` in an NTRIP
   password or another text option made the file invalid, and `mrtk run` then
   ran with its defaults and ignored every setting. The TOML Preview shows the
