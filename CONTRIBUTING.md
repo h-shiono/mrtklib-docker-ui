@@ -52,6 +52,10 @@ the features that start processes. The Docker image has it built in.
 
 ### Frontend
 
+Node.js 22.22.2 or later in the 22 series (what CI and the Docker build use),
+24.15 or later in the 24 series, or 26 and later. On Node.js 20 `npm test`
+does not start:
+
 ```bash
 cd frontend
 npm install
