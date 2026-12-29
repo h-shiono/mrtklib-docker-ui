@@ -47,7 +47,7 @@ Reports from other receivers and regions are very welcome on
 
 | Receiver | Monitor decode | Receiver configuration (Streams) | CLAS to RTCM3 |
 |---|---|---|---|
-| Septentrio mosaic-G5 | SBF: Real | Simulated | Real |
+| Septentrio mosaic-G5 | SBF: Real | Real (see below) | Real |
 | Septentrio mosaic-X5 | SBF: Untested | Untested | No preset |
 | Septentrio mosaic-CLAS | SBF: Untested | Untested | No preset |
 | u-blox ZED-F9P | UBX RXM-RAWX / SFRBX, NMEA: Real. NAV-PVT / NAV-SAT: Untested | Read and apply: Real (see below) | — |
@@ -59,9 +59,10 @@ Reports from other receivers and regions are very welcome on
   (PVTGeodetic, MeasEpoch, ChannelStatus, SatVisibility), u-blox UBX (NAV-PVT,
   NAV-SAT) and MRTKLIB solution text. A receiver the Monitor does not decode
   can still be relayed, saved and passed to `mrtk` in Streams.
-- **Receiver configuration** on Septentrio was checked in Chrome against a
-  simulated mosaic-G5 that answers the commands: read, preset into a new
-  stream, edits, Apply, console, save to boot.
+- **Receiver configuration** on Septentrio: with a real mosaic-G5 after a
+  factory reset, the MADOCA-PPP preset and Apply, up to PPP in Real-time. The
+  rest was checked in Chrome against a simulated mosaic-G5 that answers the
+  commands: read, preset into a new stream, edits, console, save to boot.
 - **Receiver configuration** on u-blox: with a real ZED-F9P (HPG 1.51) and
   NEO-D9C (QZS 1.01) on USB, through the real `mrtk relay`, the read (model,
   connected port, every message rate) and a CFG-VALSET were acknowledged. The

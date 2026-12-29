@@ -42,7 +42,7 @@ follows that version.
 
 | UI | MRTKLIB |
 |---|---|
-| v0.5.2 | 0.7.21 |
+| v0.5.2 – v0.5.3 | 0.7.21 |
 | v0.5.0 – v0.5.1 | 0.7.19 |
 | v0.4.4 – v0.4.9 | 0.7.17 |
 | v0.3.1 – v0.4.3 | 0.7.11 |
@@ -67,6 +67,17 @@ Older configurations:
   Convert the file with MRTKLIB's
   [`conf2toml.py`](https://github.com/h-shiono/MRTKLIB/blob/main/scripts/tools/conf2toml.py)
   first.
+
+## Upgrading to v0.5.3
+
+If you set up a Septentrio receiver with a preset in **Streams → Receiver**, load
+the preset again, press **Apply**, then **Save to boot**. This includes the
+MADOCA-PPP preset applied with v0.5.2. The old presets left out the raw navigation
+messages, and Real-time could wait up to two hours for the ephemerides. The
+BeiDou B2b preset has not changed.
+
+Over a serial port, use 115200 baud or more, because the presets output more data.
+Nothing else changes: MRTKLIB and the configurations stay the same.
 
 ## Upgrading to v0.5.2
 
@@ -108,9 +119,8 @@ Three cases are not converted:
   or converted from a `.conf` with MRTKLIB's `conf2toml.py`.
   The UI takes that value as your choice and keeps it.
 
-The Septentrio receiver preset **MADOCA-PPP (QZSS L6E)** in Streams now outputs
-the GLONASS and BeiDou ephemerides too. Apply it again and save it to boot to
-have them.
+The Septentrio receiver presets in Streams have to be applied again, see
+[Upgrading to v0.5.3](#upgrading-to-v053).
 
 ### Results that change
 

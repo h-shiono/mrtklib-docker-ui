@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-30
+
+Corrected receiver presets for Septentrio. Apply them to your receiver again, see
+[the release notes](docs/releases/release-notes-v0.5.3.md).
+
+### Fixed
+- Streams → Receiver: the Septentrio presets now also output the raw navigation
+  messages (GPSRawCA, GALRawINAV, ...). They only had the decoded ephemerides,
+  which the receiver sends when they change, so Real-time could wait up to two
+  hours for them and gave no solution, first seen with MADOCA-PPP on a mosaic-G5
+  after a factory reset. Affects raw observations, CLAS, MADOCA-PPP, Galileo HAS
+  and SouthPAN PVS. GLONASS comes in the raw form only (GLORawCA, no longer
+  GLONav): MADOCA-PPP did not use GLONASS with GLONav. **Load the preset again,
+  Apply and Save to boot** on a receiver that was set up with an earlier version.
+
 ## [0.5.2] - 2026-12-29
 
 MRTKLIB 0.7.21, corrected MADOCA-PPP and CLAS presets, and Real-time input from
