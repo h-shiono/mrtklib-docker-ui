@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     liblapack-dev \
     libopenblas-dev \
+    zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
@@ -118,6 +119,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     liblapack3 \
     libopenblas0 \
+    zlib1g \
     gosu \
     && rm -rf /var/lib/apt/lists/*
 

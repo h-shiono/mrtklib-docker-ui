@@ -44,7 +44,6 @@ export function configToBackend(config: MrtkPostConfig): Record<string, unknown>
         iono_compensation: p.corrections.ionoCompensation,
         partial_ar: p.corrections.partialAr,
         shapiro_delay: p.corrections.shapiroDelay,
-        exclude_qzs_ref: p.corrections.excludeQzsRef,
         no_phase_bias_adj: p.corrections.noPhaseBiasAdj,
         gps_frequency: p.corrections.gpsFrequency,
         qzs_frequency: p.corrections.qzsFrequency,

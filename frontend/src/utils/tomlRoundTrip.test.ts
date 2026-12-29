@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MRTK_POST_CONFIG,
   coerceCorrection,
+  coerceEphemeris,
   type MrtkPostConfig,
   type PositioningMode,
 } from '../types/mrtkPostConfig';
@@ -124,6 +125,7 @@ const UI_CONFIGS: Record<string, MrtkPostConfig> = {
 };
 
 type Dict = Record<string, unknown>;
+type Pos = MrtkPostConfig['positioning'];
 
 interface RoundTripCase {
   config: Dict;
@@ -199,14 +201,15 @@ describe('TOML round trip: configToBackend(tomlToConfig(import(export(config))))
         placeholdersSeen.add(key);
         continue;
       }
-      // Import moves a provider the mode does not allow to a valid one, on
-      // purpose (types/mrtkPostConfig.ts coerceCorrection). The pytest
-      // all-fields-changed configs pair e.g. kinematic with igs.
-      if (
-        key === 'positioning.correction' &&
-        back[key] === coerceCorrection(mode, want[key] as MrtkPostConfig['positioning']['correction']) &&
-        back[key] !== want[key]
-      ) continue;
+      // Import moves a provider the mode does not allow, and an ephemeris the
+      // provider does not take, to valid ones, on purpose (types/
+      // mrtkPostConfig.ts). The pytest all-fields-changed configs pair e.g.
+      // kinematic with igs, and ppp-rtk with precise.
+      const wantPos = config.positioning as Dict;
+      const eph = wantPos.ephemeris_option as Pos['ephemerisOption'];
+      const corr = coerceCorrection(mode, wantPos.correction as Pos['correction'], eph);
+      if (key === 'positioning.correction' && back[key] === corr) continue;
+      if (key === 'positioning.ephemeris_option' && back[key] === coerceEphemeris(mode, corr, eph)) continue;
       lost.push(`${key}: exported ${JSON.stringify(want[key])}, imported ${JSON.stringify(back[key])}`);
     }
     expect(lost).toEqual([]);

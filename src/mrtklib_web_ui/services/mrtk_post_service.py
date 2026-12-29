@@ -133,7 +133,6 @@ class CorrectionsConfig(BaseModel):
     iono_compensation: str = "off"     # off/ssr/meas
     partial_ar: bool = False
     shapiro_delay: bool = False
-    exclude_qzs_ref: bool = False
     no_phase_bias_adj: bool = False
     gps_frequency: str = "auto"  # MRTKLIB v0.7.19: picked from the signals list
     qzs_frequency: str = "auto"
@@ -182,7 +181,7 @@ class ARThresholds(BaseModel):
     ratio1: float = 0.9999
     ratio5: float = 0.0
     ratio6: float = 0.0
-    alpha: str = "0.1%"
+    alpha: str = "5%"  # MRTKLIB v0.7.20: applied by PPP-RTK too (#267)
     elevation_mask: float = 0.0
     hold_elevation: float = 0.0
     max_pdop_ar: float = 0.0       # v0.7.6 (0: no limit)
@@ -613,7 +612,6 @@ class MrtkPostService:
         lines.append(f"iono_compensation  = {_s(cor.iono_compensation)}")
         lines.append(f"partial_ar         = {_b(cor.partial_ar)}")
         lines.append(f"shapiro_delay      = {_b(cor.shapiro_delay)}")
-        lines.append(f"exclude_qzs_ref    = {_b(cor.exclude_qzs_ref)}")
         lines.append(f"no_phase_bias_adj  = {_b(cor.no_phase_bias_adj)}")
         lines.append(f"gps_frequency      = {_s(cor.gps_frequency)}")
         lines.append(f"qzs_frequency      = {_s(cor.qzs_frequency)}")
@@ -736,7 +734,7 @@ class MrtkPostService:
             lines.append(f"ratio5         = {t.ratio5}")
         if t.ratio6:
             lines.append(f"ratio6         = {t.ratio6}")
-        lines.append(f"alpha          = {_s(alpha_map.get(t.alpha, '0.1%'))}")
+        lines.append(f"alpha          = {_s(alpha_map.get(t.alpha, '5%'))}")
         lines.append(f"elevation_mask = {t.elevation_mask}")
         lines.append(f"hold_elevation = {t.hold_elevation}")
         if t.max_pdop_ar:

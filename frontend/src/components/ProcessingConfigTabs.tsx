@@ -40,11 +40,12 @@ import dayjs from 'dayjs';
 import type {
   MrtkPostConfig,
   CorrectionProvider,
+  EphemerisOption,
   GpsFrequency,
   SnrMaskConfig,
   StationPosition,
 } from '../types/mrtkPostConfig';
-import { validCorrections } from '../types/mrtkPostConfig';
+import { validCorrections, validEphemeris, withCorrectionSource } from '../types/mrtkPostConfig';
 import { SnrMaskModal } from './SnrMaskModal';
 import { SignalSelectModal } from './SignalSelectModal';
 import { FileBrowserModal } from './FileBrowserModal';
@@ -362,7 +363,15 @@ const CORRECTION_OPTIONS: { value: CorrectionProvider; label: string }[] = [
   { value: 'qzs-clas', label: 'CLAS (QZSS L6D)' },
 ];
 
-// Correction-provider validity matrix lives in types/mrtkPostConfig
+const EPHEMERIS_OPTIONS: { value: EphemerisOption; label: string }[] = [
+  { value: 'broadcast', label: 'Broadcast' },
+  { value: 'precise', label: 'Precise' },
+  { value: 'broadcast+sbas', label: 'Broadcast+SBAS' },
+  { value: 'broadcast+ssrapc', label: 'Broadcast+SSR APC' },
+  { value: 'broadcast+ssrcom', label: 'Broadcast+SSR CoM' },
+];
+
+// Correction-provider and ephemeris validity live in types/mrtkPostConfig
 // (validCorrections / CORRECTION_BY_MODE) so import + UI share one source.
 
 // ─── Public interface ──────────────────────────────────────────────────────
@@ -523,6 +532,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
   const postOnly = isRealTime;
   const runOnly = !isRealTime;
   const validCorr = validCorrections(config.positioning.positioningMode);
+  const validEphem = validEphemeris(config.positioning.positioningMode, config.positioning.correction);
   // Adaptive Filter applies only to PPP-RTK / VRS-RTK.
   const isAdaptiveMode = ['ppp-rtk', 'vrs-rtk'].includes(config.positioning.positioningMode);
   // Relative (differential) positioning modes — those that use a base station.
@@ -843,21 +853,13 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                   <ConfigSelect aria-label={optionName("positioning.mode")}
                     size="xs"
                     value={config.positioning.positioningMode}
-                    onChange={(newMode) => {
-                      // Keep correction valid for the new mode (MRTKLIB rejects invalid combos)
-                      const valid = validCorrections(newMode);
-                      const correction = valid.includes(config.positioning.correction)
-                        ? config.positioning.correction
-                        : valid[0];
+                    onChange={(newMode) =>
+                      // Keeps correction and ephemeris valid (MRTKLIB rejects invalid combos)
                       handleConfigChange({
                         ...config,
-                        positioning: {
-                          ...config.positioning,
-                          positioningMode: newMode,
-                          correction,
-                        },
-                      });
-                    }}
+                        positioning: withCorrectionSource(config.positioning, { positioningMode: newMode }),
+                      })
+                    }
                     data={[
                       { value: 'single', label: 'Single' },
                       { value: 'dgps', label: 'DGPS/DGNSS' },
@@ -882,7 +884,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     onChange={(value) =>
                       handleConfigChange({
                         ...config,
-                        positioning: { ...config.positioning, correction: value },
+                        positioning: withCorrectionSource(config.positioning, { correction: value }),
                       })
                     }
                     data={CORRECTION_OPTIONS.filter((o) => validCorr.includes(o.value))}
@@ -1091,13 +1093,8 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                         },
                       })
                     }
-                    data={[
-                      { value: 'broadcast', label: 'Broadcast' },
-                      { value: 'precise', label: 'Precise' },
-                      { value: 'broadcast+sbas', label: 'Broadcast+SBAS' },
-                      { value: 'broadcast+ssrapc', label: 'Broadcast+SSR APC' },
-                      { value: 'broadcast+ssrcom', label: 'Broadcast+SSR CoM' },
-                    ]}
+                    data={EPHEMERIS_OPTIONS.filter((o) => validEphem.includes(o.value))}
+                    disabled={validEphem.length <= 1}
                     style={{ flex: 1 }}
                   />
                 </Group>
@@ -1243,9 +1240,6 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     styles={{ label: { fontSize: FONT_SIZE.label } }} />
                   <Switch size="xs" label="Shapiro" checked={config.positioning.corrections.shapiroDelay} disabled={!isPPP}
                     onChange={(e) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, shapiroDelay: e.currentTarget.checked } } })}
-                    styles={{ label: { fontSize: FONT_SIZE.label } }} />
-                  <Switch size="xs" label="Excl QZS Ref" checked={config.positioning.corrections.excludeQzsRef}
-                    onChange={(e) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, excludeQzsRef: e.currentTarget.checked } } })}
                     styles={{ label: { fontSize: FONT_SIZE.label } }} />
                   <Switch size="xs" label="No Phase Bias Adj" checked={config.positioning.corrections.noPhaseBiasAdj}
                     onChange={(e) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, noPhaseBiasAdj: e.currentTarget.checked } } })}

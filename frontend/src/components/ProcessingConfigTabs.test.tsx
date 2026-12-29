@@ -132,3 +132,34 @@ describe('TOML Preview', () => {
     expect(screen.getByText('"/workspace/a\\"b.log"')).toBeInTheDocument();
   });
 });
+
+describe('Correction source and satellite ephemeris (#267)', () => {
+  function Panel() {
+    const [config, setConfig] = useState(DEFAULT_MRTK_POST_CONFIG);
+    return <ProcessingConfigPanel config={config} onConfigChange={setConfig} defaultSection="mode" />;
+  }
+  const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+  async function pick(user: ReturnType<typeof userEvent.setup>, name: string, option: string) {
+    await user.click(field(name));
+    await user.click(await screen.findByRole('option', { name: option }));
+  }
+
+  it('offers only what MRTKLIB accepts, and follows the mode', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Panel />);
+    expect(field('Satellite Ephemeris').value).toBe('Broadcast');
+
+    await pick(user, 'Positioning Mode', 'PPP-Kinematic');
+    expect(field('Satellite Ephemeris').value).toBe('Precise');
+    expect(field('Satellite Ephemeris')).toBeDisabled();
+
+    await pick(user, 'Correction', 'MADOCA-PPP (QZSS L6E)');
+    expect(field('Satellite Ephemeris').value).toBe('Broadcast+SSR APC');
+    await user.click(field('Satellite Ephemeris'));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Broadcast+SSR APC', 'Broadcast+SSR CoM']);
+    await user.keyboard('{Escape}');
+
+    await pick(user, 'Positioning Mode', 'Kinematic');
+    expect(field('Satellite Ephemeris').value).toBe('Broadcast');
+  });
+});

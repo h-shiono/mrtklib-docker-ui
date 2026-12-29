@@ -47,8 +47,7 @@ const OPTION_META_DEF = {
     label: 'Correction',
     description:
       'SSR/PPP correction provider. PPP: igs, igs-rts, qzs-madoca, gal-has, ' +
-      'bds-b2b, southpan-pvs. igs-rts, gal-has and bds-b2b need Satellite ' +
-      'Ephemeris = brdc+ssrapc or brdc+ssrcom. ' +
+      'bds-b2b, southpan-pvs. Satellite Ephemeris follows it. ' +
       'bds-b2b (BeiDou PPP-B2b): float PPP, BeiDou-3 only; post needs the .b2b ' +
       'file from mrtk l6extract and a RINEX 4 nav with CNV1 records; real time ' +
       'takes SBF BDSRawB2b + BDSCNav1. ' +
@@ -127,8 +126,9 @@ const OPTION_META_DEF = {
   'positioning.satellite_ephemeris': {
     label: 'Satellite Ephemeris',
     description:
-      'Ephemeris source. Use brdc+ssrapc or brdc+ssrcom for PPP/PPP-RTK ' +
-      '(SSR orbit/clock corrections via L6E).',
+      'Orbit and clock source. It must match the correction source: ' +
+      'Precise for IGS products, Broadcast+SSR APC for the PPP and PPP-RTK services ' +
+      '(IGS-RTS and MADOCA also take SSR CoM), Broadcast or Precise for VRS-RTK.',
     docsAnchor: '#positioning',
   },
 
@@ -256,8 +256,8 @@ const OPTION_META_DEF = {
   'ar.thresholds.alpha': {
     label: 'AR Significance Level',
     description:
-      'ILS (Integer Least Squares) success rate significance level. ' +
-      'Lower percentage = stricter fix criterion.',
+      'Significance level of the ratio test. ' +
+      'A lower level needs a higher ratio to fix.',
     docsAnchor: '#ambiguity-resolution-thresholds',
     modes: modes(MODE_SETS.PPP_RTK, MODE_SETS.VRS),
   },
@@ -377,7 +377,7 @@ const OPTION_META_DEF = {
   'slip.threshold': {
     label: 'Slip Threshold — LG (m)',
     description:
-      'Geometry-free combination cycle slip detection threshold.',
+      'Geometry-free combination cycle slip detection threshold. 0 = disabled.',
     docsAnchor: '#slip-detection',
     modes: modes(MODE_SETS.RTK, MODE_SETS.PPP, MODE_SETS.PPP_RTK, MODE_SETS.VRS),
   },

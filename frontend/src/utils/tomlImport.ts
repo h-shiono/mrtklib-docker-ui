@@ -9,8 +9,8 @@
  */
 
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
-import { DEFAULT_MRTK_POST_CONFIG, coerceCorrection } from '../types/mrtkPostConfig';
-import { withDefaults } from './withDefaults';
+import { DEFAULT_MRTK_POST_CONFIG } from '../types/mrtkPostConfig';
+import { normalizeConfig, readFormState } from './formState';
 
 type AnyDict = Record<string, unknown>;
 
@@ -150,10 +150,16 @@ function unreadKeys(toml: AnyDict, read: Set<string>, path: string[] = []): AnyD
  */
 export function tomlToConfig(toml: AnyDict): MrtkPostConfig {
   if (isFormShapedPreset(toml)) {
-    return { ...withDefaults(DEFAULT_MRTK_POST_CONFIG, toml), extraToml: {} };
+    return { ...readFormState(toml), extraToml: {} };
   }
   const read = new Set<string>();
-  const config = mapToml(track(toml, [], read));
+  const tracked = track(toml, [], read);
+  const pos = (tracked.positioning ?? {}) as AnyDict;
+  const config = normalizeConfig(mapToml(tracked), {
+    // Looked up, so owned: it is dropped and not kept in extraToml.
+    legacy: 'exclude_qzs_ref' in ((pos.corrections ?? {}) as AnyDict),
+    hasCorrection: 'correction' in pos,
+  });
   return { ...config, extraToml: unreadKeys(toml, read) };
 }
 
@@ -249,9 +255,8 @@ function mapToml(toml: AnyDict): MrtkPostConfig {
     positioning: {
       ...d.positioning,
       positioningMode,
-      // Coerce to a provider valid for the mode — MRTKLIB hard-errors on invalid
-      // combos (e.g. mode=ppp-rtk with correction=none).
-      correction: coerceCorrection(positioningMode, get(pos, 'correction', d.positioning.correction) as MrtkPostConfig['positioning']['correction']),
+      // normalizeConfig() makes it valid for the mode
+      correction: get(pos, 'correction', d.positioning.correction) as MrtkPostConfig['positioning']['correction'],
       frequency: revMap(get(pos, 'frequency', d.positioning.frequency), FREQ_REV) as MrtkPostConfig['positioning']['frequency'],
       signals: Array.isArray(pos.signals) ? (pos.signals as string[]).join(',') : get(pos, 'signals', d.positioning.signals),
       signalMode: pos.signals ? 'signals' : 'frequency',
@@ -292,7 +297,6 @@ function mapToml(toml: AnyDict): MrtkPostConfig {
         ionoCompensation: get(corr, 'iono_compensation', d.positioning.corrections.ionoCompensation),
         partialAr: get(corr, 'partial_ar', d.positioning.corrections.partialAr),
         shapiroDelay: get(corr, 'shapiro_delay', d.positioning.corrections.shapiroDelay),
-        excludeQzsRef: get(corr, 'exclude_qzs_ref', d.positioning.corrections.excludeQzsRef),
         noPhaseBiasAdj: get(corr, 'no_phase_bias_adj', d.positioning.corrections.noPhaseBiasAdj),
         gpsFrequency: get(corr, 'gps_frequency', d.positioning.corrections.gpsFrequency),
         qzsFrequency: get(corr, 'qzs_frequency', d.positioning.corrections.qzsFrequency),

@@ -41,6 +41,7 @@ follows that version.
 
 | UI | MRTKLIB |
 |---|---|
+| v0.5.2 | 0.7.21 |
 | v0.5.0 – v0.5.1 | 0.7.19 |
 | v0.4.4 – v0.4.9 | 0.7.17 |
 | v0.3.1 – v0.4.3 | 0.7.11 |
@@ -65,6 +66,62 @@ Older configurations:
   Convert the file with MRTKLIB's
   [`conf2toml.py`](https://github.com/h-shiono/MRTKLIB/blob/main/scripts/tools/conf2toml.py)
   first.
+
+## Upgrading to v0.5.2
+
+Nothing needs to be done: v0.5.2 converts your configurations when it reads
+them. It moves from MRTKLIB 0.7.19 to 0.7.21, and some results change.
+
+### Configurations are converted
+
+This applies to your presets, to TOML you import, and to the settings the
+browser remembers. A preset file itself changes only when you save it again.
+
+- **AR Significance Level `0.1%` becomes `5%`**, except for CLAS VRS-RTK. The
+  UI wrote `0.1%` by default, and MRTKLIB up to 0.7.19 used 5 % for it in CLAS
+  PPP-RTK. MRTKLIB now applies the value as written, and with 0.1 % CLAS can
+  stop fixing. VRS-RTK keeps `0.1%`, which it always applied. The default for
+  a new configuration is 5 % in every mode.
+- **Satellite Ephemeris follows the correction source.** MRTKLIB now refuses a
+  pair that does not match, such as CLAS PPP-RTK with Broadcast. The form
+  offers only the values that match, and corrects the others. The correction
+  source stays, with one exception: `igs` with an SSR ephemeris becomes
+  `igs-rts`, which gives the same solution. `igs` with Broadcast becomes
+  Precise, so it needs SP3 and clock files.
+- **Excl QZS Ref** is gone. It never had an effect.
+
+Two cases are not converted:
+
+- a TOML exported from an older version that you give directly to `mrtk`
+  0.7.20 or later, outside the UI. Import it and export it again.
+- a TOML written by hand with `alpha = "0.1%"` and without `exclude_qzs_ref`.
+  The UI takes that value as your choice and keeps it.
+
+### Results that change
+
+From MRTKLIB [0.7.20](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.20/):
+
+- **CLAS:** an epoch whose single-point position failed is no longer written,
+  so the Result Viewer can show gaps where there were wrong positions.
+- **CLAS PPP-RTK with QZSS AR off:** QZSS stays in the float solution.
+- **CLAS VRS-RTK:** errors in the filter are corrected, so its results move.
+- **RTK with ionosphere `dual-freq`:** Galileo is used. RTK with receiver
+  dynamics also changes when a velocity component is zero.
+- **Real-time with GLONASS L2** from Septentrio, NovAtel or Javad: L2C/A is
+  used first, as in Post-processing.
+- **Slip Threshold — LG `0`** turns that test off in every engine.
+
+From MRTKLIB [0.7.21](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.21/):
+
+- **PPP, every service:** ambiguities are kept through gaps in the
+  corrections.
+- **PPP with IGS products:** the inter-system bias, and the slip test at
+  intervals over 30 s.
+- **SouthPAN PVS** (rates) and **Galileo HAS** (when the mask changes).
+- **GLONASS** single-point positioning from RINEX 3.05 navigation files.
+- **Post-processing** ends as failed when the run is not possible, for example
+  without navigation data. It used to end as completed.
+- **Streams, NTRIP Server** without a user name now sends its password.
 
 ## Upgrading to v0.5.0
 
