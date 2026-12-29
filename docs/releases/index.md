@@ -6,8 +6,9 @@ Each release is a git tag and a Docker image with the same version on
 From v0.5.0 on, every release is also published as a
 [GitHub Release](https://github.com/h-shiono/mrtklib-docker-ui/releases);
 before that, only the minor ones were.
-A change that needs something from you when you upgrade comes in a minor
-release, with an upgrade note.
+A change that needs something from most users when they upgrade comes in a minor
+release, with an upgrade note. A patch release names any exception in its release
+notes.
 
 From v0.5.0 on, the image is also tagged `latest` (the newest release)
 and `0.5` (the newest v0.5.x). Releases with a suffix such as `-alpha`
@@ -37,4 +38,5 @@ site. For earlier versions, see the
 | **v0.4.8-alpha** | One design system across the app: colours, type scale, 30 px form rows, shared log view and toolbars; raw streams saved in Stream Relay (restart-safe files, receive-only streams), Stream Monitor reads a running relay; CLAS Pipeline renamed CLAS to RTCM3; Conversion moved into Tools |
 | **v0.4.9-alpha** | Receiver configuration on the Streams page (Septentrio mosaic-X5 / CLAS / G5, u-blox ZED-F9P / NEO-D9C): output grids with presets, settings read back, save to boot; Messages / Console tabs per stream; Browser serial input (Web Serial); Stream Relay renamed Streams, Stream Monitor renamed Monitor |
 | **[v0.5.0](release-notes-v0.5.0.md)** | First release without `-alpha`: the UI answers on this computer only by default, optional access token, header status, read-only settings while running, lossless TOML import, Post-processing Stop, MRTKLIB 0.7.19, CLAS to RTCM3 over Browser serial, documentation site |
-| **[v0.5.1](release-notes-v0.5.1.md)** (current) | NTRIP passwords masked for e-mail user names and passwords with `@` or a space; NTRIP Server and NTRIP Caster outputs, separate NTRIP fields in Streams |
+| **[v0.5.1](release-notes-v0.5.1.md)** | NTRIP passwords masked for e-mail user names and passwords with `@` or a space; NTRIP Server and NTRIP Caster outputs, separate NTRIP fields in Streams |
+| **[v0.5.2](release-notes-v0.5.2.md)** (current) | MRTKLIB 0.7.21; corrected MADOCA-PPP and CLAS presets; Quectel LG290P and DATAGNSS MA-10P in Real-time; Satellite Ephemeris follows the correction source; `"`, `\` and `%` in passwords |

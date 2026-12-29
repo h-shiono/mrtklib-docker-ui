@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-29
+
+MRTKLIB 0.7.21, corrected MADOCA-PPP and CLAS presets, and Real-time input from
+the Quectel LG290P and the DATAGNSS MA-10P. What to check when you upgrade is in
+[the release notes](docs/releases/release-notes-v0.5.2.md).
+
 ### Added
 - Real-time: input format **Quectel QGC (LG290P)** (#268). One serial port gives
   observations and MADOCA L6E or Galileo HAS corrections.
@@ -14,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - [Real-time with open correction services](docs/guides/realtime-services.md)
   says what to connect for both receivers, and which preset setting to change.
 - RINEX Converter: receiver format **Quectel QGC (LG290P)** (#268).
+- Streams: a whole NTRIP path pasted into **Host** is split into the separate
+  fields (#265, #270, contributed by @yasunorioi).
 
 ### Changed
 - The form starts with positioning mode *Single* instead of *Kinematic*, as
@@ -31,6 +39,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   existing configuration is corrected when it is read.
 - The app and the documentation site show the MRTKLIB logo in the header and as
   the browser tab icon.
+- Development: the frontend states the Node.js versions it needs (#277,
+  contributed by @yasunorioi).
 
 ### Removed
 - The **Excl QZS Ref** switch (#267). MRTKLIB dropped the key, which never had
@@ -65,6 +75,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   password or another text option made the file invalid, and `mrtk run` then
   ran with its defaults and ignored every setting. The TOML Preview shows the
   same escapes.
+- Streams: a `%` in an NTRIP user name or password reaches the caster as entered
+  (#265, contributed by @yasunorioi). `mrtk` decoded sequences such as `%41`.
 - A satellite number for SBAS that is not a number no longer makes the
   generated TOML invalid (#263).
 - Real-time shows an `[ERROR]` line when `mrtk` cannot read the generated
