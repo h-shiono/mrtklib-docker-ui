@@ -162,4 +162,25 @@ describe('Correction source and satellite ephemeris (#267)', () => {
     await pick(user, 'Positioning Mode', 'Kinematic');
     expect(field('Satellite Ephemeris').value).toBe('Broadcast');
   });
+
+  it('starts PPP with settings mrtk accepts, and warns about others (#274)', async () => {
+    const user = userEvent.setup();
+    renderWithMantine(<Panel />);
+    await pick(user, 'Positioning Mode', 'PPP-Kinematic');
+    expect(field('Ionosphere').value).toBe('Iono-Free LC');
+    expect(screen.queryByRole('status')).toBeNull();
+
+    await pick(user, 'Correction', 'SouthPAN PVS (L5 MT32)');
+    expect(screen.getByRole('status')).toHaveTextContent('SouthPAN PVS needs GPS signals L1/L5 (Method).');
+    await pick(user, 'Correction', 'IGS (precise files)');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows the warning beside AR Mode too', () => {
+    const config = structuredClone(DEFAULT_MRTK_POST_CONFIG);
+    Object.assign(config.positioning, { positioningMode: 'ppp-static', correction: 'igs', ephemerisOption: 'precise' });
+    renderWithMantine(<ProcessingConfigPanel config={config} onConfigChange={() => {}} defaultSection="ar" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Estimate STEC');
+    expect(field('AR Mode')).toBeEnabled();
+  });
 });

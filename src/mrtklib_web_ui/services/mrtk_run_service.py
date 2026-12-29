@@ -586,6 +586,8 @@ class MrtkRunService:
         self._status_callback: Optional[callable] = None
         self._log_callback: Optional[callable] = None
         self._stream_tracker = InputStreamTracker()
+        #: mrtk refused the configuration: it is open, but processes nothing
+        self.config_refused = False
 
     @property
     def is_running(self) -> bool:
@@ -752,6 +754,7 @@ class MrtkRunService:
         # Snapshot existing traces before launch so an earlier run's file
         # is never mistaken for this run's.
         tailer = TraceTailer(workdir or Path.cwd()) if trace_arg else None
+        self.config_refused = False
         self._process = await asyncio.create_subprocess_exec(
             *cmd,
             stdin=asyncio.subprocess.DEVNULL,
@@ -1090,6 +1093,7 @@ class MrtkRunService:
                             "defaults: none of the settings apply, streams included."
                         )
                     elif CONFIG_REFUSED.match(text):
+                        self.config_refused = True
                         await self._log_callback(
                             "[ERROR] mrtk refused the configuration (see the line above) and does not "
                             "process anything. Stop it, change the setting and start again."

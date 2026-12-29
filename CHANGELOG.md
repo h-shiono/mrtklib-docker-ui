@@ -24,10 +24,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   an effect.
 
 ### Fixed
+- A new PPP configuration runs with the form's defaults (#274). Picking a PPP
+  mode gives **Ionosphere** *Iono-Free LC* and **AR Mode** *OFF* if both still
+  have their default; `mrtk` refused the defaults. Leaving PPP gives the
+  defaults back.
+- The form says so when `mrtk` would refuse the settings for the correction
+  source, and what to change (#274).
 - A TOML without `correction` is read as MRTKLIB reads it (#267): IGS products
   only with a precise ephemeris, otherwise MADOCA. It was always taken as IGS.
 - Real-time shows an `[ERROR]` line when `mrtk` refuses the configuration
-  (#267). The run stays open then, without computing anything.
+  (#267), and no longer reports it as started (#274). The run stays open then,
+  without computing anything.
 - RINEX Converter: with a trace level set, the trace file is written to
   `/workspace/rtlog/convbin/convbin.trace`, and the log says so (#267).
 - Real-time: the bundled preset **QZSS MADOCA (PPP-Kinematic)** resolves the
