@@ -69,7 +69,7 @@ mrtklib-docker-ui/
 │   ├── types/         # MrtkPostConfig etc.
 │   ├── theme.ts       # Mantine theme + cssVariablesResolver
 │   └── utils/         # gnssTime, configToBackend, tomlImport, ...
-├── docs/              # Documentation site source (MkDocs Material,
+├── docs/              # Documentation site source (Zensical, reads
 │                      #   mkdocs.yml; published from main by docs.yml)
 ├── mkdocs.yml
 ├── CONTRIBUTING.md    # Dev setup, architecture, releases and images
