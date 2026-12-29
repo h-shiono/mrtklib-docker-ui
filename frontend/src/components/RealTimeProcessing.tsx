@@ -30,7 +30,7 @@ import {
 } from '@tabler/icons-react';
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
 import { DEFAULT_MRTK_POST_CONFIG } from '../types/mrtkPostConfig';
-import { deserializeWithDefaults } from '../utils/withDefaults';
+import { deserializeFormState } from '../utils/formState';
 import type {
   StreamsConfig,
   StreamConfig,
@@ -314,7 +314,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
     key: 'mrtklib-web-ui-mrtk-run-config-v3',
     defaultValue: DEFAULT_MRTK_POST_CONFIG,
     // A config saved by an older UI lacks newer fields: fill them from the defaults.
-    deserialize: deserializeWithDefaults(DEFAULT_MRTK_POST_CONFIG),
+    deserialize: deserializeFormState,
   });
 
   const [streams, setStreams] = useLocalStorage<StreamsConfig>({

@@ -7,10 +7,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Changed
+- MRTKLIB 0.7.19 → 0.7.21 (#267). Some results change; see
+  [the upgrade notes](docs/deployment/upgrade.md#upgrading-to-v052).
+- **AR Significance Level** defaults to `5%` instead of `0.1%` (#267). MRTKLIB
+  used 5 % for `0.1%` in CLAS PPP-RTK and now applies the value as written. An
+  existing configuration with `0.1%` is converted when it is read, except for
+  VRS-RTK.
+- **Satellite Ephemeris** offers only the values that match the correction
+  source and changes with it (#267). MRTKLIB now refuses the other pairs. An
+  existing configuration is corrected when it is read.
 - The app and the documentation site show the MRTKLIB logo in the header and as
   the browser tab icon.
 
+### Removed
+- The **Excl QZS Ref** switch (#267). MRTKLIB dropped the key, which never had
+  an effect.
+
 ### Fixed
+- A TOML without `correction` is read as MRTKLIB reads it (#267): IGS products
+  only with a precise ephemeris, otherwise MADOCA. It was always taken as IGS.
+- Real-time shows an `[ERROR]` line when `mrtk` refuses the configuration
+  (#267). The run stays open then, without computing anything.
+- RINEX Converter: with a trace level set, the trace file is written to
+  `/workspace/rtlog/convbin/convbin.trace`, and the log says so (#267).
 - Real-time: the bundled preset **QZSS MADOCA (PPP-Kinematic)** resolves the
   ambiguities of Galileo, QZSS and BeiDou too (#269). It did so for GPS only,
   so it fixed late or not at all. A preset you saved from it keeps the old

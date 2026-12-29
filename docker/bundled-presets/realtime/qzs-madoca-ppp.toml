@@ -29,7 +29,6 @@ raim_fde           = false
 iono_compensation  = "off"
 partial_ar         = false
 shapiro_delay      = false
-exclude_qzs_ref    = false
 no_phase_bias_adj  = false
 gps_frequency      = "l1+l2"
 qzs_frequency      = "l1+l2"
@@ -60,7 +59,7 @@ qzs_ar     = true
 [ambiguity_resolution.thresholds]
 ratio          = 1.5
 ratio1         = 1.5
-alpha          = "0.1%"
+alpha          = "5%"
 elevation_mask = 15.0
 hold_elevation = 0.0
 

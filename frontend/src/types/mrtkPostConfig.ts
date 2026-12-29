@@ -37,9 +37,19 @@ export function validCorrections(mode: PositioningMode): CorrectionProvider[] {
 // Coerce a correction provider to a value valid for the given mode, keeping it
 // unchanged when already valid. Used on import so invalid combos (from presets,
 // TOML import, or the config assistant) don't reach MRTKLIB and hard-error.
-export function coerceCorrection(mode: PositioningMode, correction: CorrectionProvider): CorrectionProvider {
+// A missing or invalid one is inferred as resolve_correction() in mrtk_opt.c
+// infers a missing one: PPP with precise ephemeris is igs, else qzs-madoca.
+// igs with an SSR ephemeris is igs-rts: MRTKLIB up to v0.7.19 gave the same
+// solution for both, and refuses igs with it since v0.7.21.
+export function coerceCorrection(
+  mode: PositioningMode,
+  correction: CorrectionProvider | undefined,
+  ephemeris: EphemerisOption,
+): CorrectionProvider {
   const valid = validCorrections(mode);
-  return valid.includes(correction) ? correction : valid[0];
+  if (correction === 'igs' && valid.includes('igs-rts') && ephemeris.startsWith('broadcast+ssr')) return 'igs-rts';
+  if (correction && valid.includes(correction)) return correction;
+  return valid.includes('qzs-madoca') && ephemeris !== 'precise' ? 'qzs-madoca' : valid[0];
 }
 
 export type Frequency = 'l1' | 'l1+l2' | 'l1+l2+l5' | 'l1+l2+l5+l6' | 'l1+l2+l5+l6+l7';
@@ -53,6 +63,59 @@ export type IonosphereCorrection =
 export type TroposphereCorrection = 'off' | 'saastamoinen' | 'sbas' | 'est-ztd' | 'est-ztd-grad';
 
 export type EphemerisOption = 'broadcast' | 'precise' | 'broadcast+sbas' | 'broadcast+ssrapc' | 'broadcast+ssrcom';
+
+// Satellite ephemeris accepted per correction provider, the default first.
+// Mirrors sateph_required() in MRTKLIB src/pos/mrtk_opt.c (v0.7.21), which
+// refuses the others (e.g. "invalid satellite_ephemeris=brdc for
+// correction=qzs-clas, mode=ppp-rtk (use brdc+ssrapc)").
+export const EPHEMERIS_BY_CORRECTION: Record<CorrectionProvider, EphemerisOption[]> = {
+  'none':         ['broadcast', 'precise', 'broadcast+sbas', 'broadcast+ssrapc', 'broadcast+ssrcom'],
+  'igs':          ['precise'],
+  'igs-rts':      ['broadcast+ssrapc', 'broadcast+ssrcom'],
+  'qzs-madoca':   ['broadcast+ssrapc', 'broadcast+ssrcom'],
+  'gal-has':      ['broadcast+ssrapc'],
+  'bds-b2b':      ['broadcast+ssrapc'],
+  'southpan-pvs': ['broadcast+ssrapc'],
+  'qzs-clas':     ['broadcast+ssrapc'],
+};
+
+// VRS-RTK takes CLAS as observations of a virtual base: it works like RTK.
+const VRS_EPHEMERIS: EphemerisOption[] = ['broadcast', 'precise'];
+
+export function validEphemeris(mode: PositioningMode, correction: CorrectionProvider): EphemerisOption[] {
+  return mode === 'vrs-rtk' ? VRS_EPHEMERIS : EPHEMERIS_BY_CORRECTION[correction];
+}
+
+export function coerceEphemeris(
+  mode: PositioningMode,
+  correction: CorrectionProvider,
+  ephemeris: EphemerisOption,
+): EphemerisOption {
+  const valid = validEphemeris(mode, correction);
+  return valid.includes(ephemeris) ? ephemeris : valid[0];
+}
+
+type CorrectionSource = Pick<PositioningConfig, 'positioningMode' | 'correction' | 'ephemerisOption'>;
+
+/**
+ * `p` with another mode or correction provider picked in the form. The
+ * ephemeris is kept while it is accepted, unless the previous provider is
+ * left: its ephemeris (precise for igs, SSR for the others) was needed for
+ * that provider, and with another one, or none, it can give no solution.
+ */
+export function withCorrectionSource<T extends CorrectionSource>(
+  p: T,
+  change: { positioningMode: PositioningMode } | { correction: CorrectionProvider },
+): T {
+  const next = { ...p, ...change };
+  const valid = validCorrections(next.positioningMode);
+  if (!valid.includes(next.correction)) next.correction = valid[0];
+  const left = p.correction !== 'none' && p.correction !== next.correction;
+  next.ephemerisOption = left
+    ? validEphemeris(next.positioningMode, next.correction)[0]
+    : coerceEphemeris(next.positioningMode, next.correction, p.ephemerisOption);
+  return next;
+}
 
 export type TidalCorrection = 'off' | 'on' | 'otl' | 'solid+otl-clasgrid+pole';
 
@@ -147,7 +210,6 @@ export interface CorrectionsConfig {
   ionoCompensation: IonoCompensation;
   partialAr: boolean;
   shapiroDelay: boolean;
-  excludeQzsRef: boolean;
   noPhaseBiasAdj: boolean;
   gpsFrequency: GpsFrequency;
   qzsFrequency: GpsFrequency;
@@ -532,7 +594,6 @@ export const DEFAULT_CORRECTIONS: CorrectionsConfig = {
   ionoCompensation: 'off',
   partialAr: false,
   shapiroDelay: false,
-  excludeQzsRef: false,
   noPhaseBiasAdj: false,
   gpsFrequency: 'auto',
   qzsFrequency: 'auto',
@@ -600,7 +661,7 @@ export const DEFAULT_AMBIGUITY_RESOLUTION: AmbiguityResolutionConfig = {
     ratio1: 0.9999,
     ratio5: 0.0,
     ratio6: 0.0,
-    alpha: '0.1%',
+    alpha: '5%',
     elevationMask: 0,
     holdElevation: 0,
     maxPdopAr: 0.0,

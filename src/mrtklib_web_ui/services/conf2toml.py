@@ -1,11 +1,11 @@
 """conf2toml — Convert MRTKLIB legacy .conf files to v0.7.6 TOML format.
 
 Vendored from MRTKLIB `scripts/tools/conf2toml.py`
-(commit 2c83abb, 2026-07-12; MAPPING synced to v0.7.19). Keep the MAPPING / ENUM_DEFS / conversion
+(commit 2c83abb, 2026-07-12; MAPPING synced to v0.7.21). Keep the MAPPING / ENUM_DEFS / conversion
 logic in sync with upstream — those tables are the source of truth for the
 v0.7.6 config schema. The only local changes are string-oriented helpers
 (`parse_conf_text`, `dumps`, `convert_text`) added for use from the web API,
-and the removal of the standalone argparse CLI.
+`REMOVED_KEYS`, and the removal of the standalone argparse CLI.
 """
 
 from __future__ import annotations
@@ -71,7 +71,6 @@ MAPPING: list[tuple[str, str, str, str]] = [
     ("pos1-posopt6", "positioning.corrections", "iono_compensation", "enum"),  # off/ssr/meas
     ("pos1-posopt7", "positioning.corrections", "partial_ar", "bool"),
     ("pos1-posopt8", "positioning.corrections", "shapiro_delay", "bool"),
-    ("pos1-posopt9", "positioning.corrections", "exclude_qzs_ref", "bool"),
     ("pos1-posopt10", "positioning.corrections", "no_phase_bias_adj", "bool"),
     ("pos1-posopt11", "positioning.corrections", "gps_frequency", "enum"),
     ("pos1-posopt12", "positioning.corrections", "snr_fixed", "int"),
@@ -278,6 +277,10 @@ _LEGACY_MAP: dict[str, tuple[str, str, str]] = {}
 for _lk, _sec, _tk, _vt in MAPPING:
     _LEGACY_MAP[_lk] = (_sec, _tk, _vt)
 
+# Local addition: options MRTKLIB removed. Dropped, or they would land in
+# [unknown], be kept through the form and make mrtk warn on every run.
+REMOVED_KEYS = {"pos1-posopt9"}  # exclude_qzs_ref, never had an effect (v0.7.20)
+
 # ── rtkrcv stream keys (not in sysopts[], parsed separately) ─────────────────
 
 STREAM_KEY_RE = re.compile(
@@ -358,7 +361,6 @@ _KEY_ENUM: dict[str, str] = {
     "pos1-posopt6": "COMOPT",
     "pos1-posopt7": "SWTOPT",
     "pos1-posopt8": "SWTOPT",
-    "pos1-posopt9": "SWTOPT",
     "pos1-posopt10": "SWTOPT",
     "pos1-posopt11": "FRQOPT2",
     "pos1-posopt13": "FRQOPT2",
@@ -600,6 +602,9 @@ def parse_conf_text(content: str) -> dict[str, OrderedDict]:
             field = cm.group(1)
             sect = _ensure_section("console")
             sect[field] = (raw_val, comment)
+            continue
+
+        if key in REMOVED_KEYS:
             continue
 
         # Standard sysopts key

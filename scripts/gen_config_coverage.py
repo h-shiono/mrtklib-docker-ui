@@ -12,7 +12,7 @@ the tag in .mrtklib-version. The chain is traced, not read by hand:
 3. TOML key -> mrtk option: MRTKLIB's toml_mapping (src/core/mrtk_toml.c).
 
 Which mrtk app reads an option is not derived. Options registered only in
-rtkrcv.c are run-only, and APP_ONLY lists the ones checked by reading the
+rcvcmd.c are run-only, and APP_ONLY lists the ones checked by reading the
 MRTKLIB source (#90). Everything else is marked as read by both.
 """
 
@@ -42,17 +42,17 @@ FORM = ROOT / "frontend/src/components/ProcessingConfigTabs.tsx"
 # Options that only one of mrtk post / mrtk run reads, checked in the
 # MRTKLIB source. The form disables them in the other mode.
 APP_ONLY = {
-    "positioning.solution_type": ("post", "postpos.c:1815; rtksvr.c never reads it"),
-    "files.eop": ("post", "postpos.c:1724"),
-    "files.station_pos": ("post", "postpos.c:1785"),
-    "files.trace": ("post", "postpos.c:1710; rtkrcv.c:2181 opens rtkrcv_*.trace instead"),
-    "output.options": ("post", "postpos.c:225"),
-    "output.static_solution": ("post", "postpos.c:823"),
-    "input.rinex.option_1": ("post", "postpos.c:1367"),
-    "input.rinex.option_2": ("post", "postpos.c:1367"),
-    "files.temp_dir": ("run", "rtkrcv.c:622"),
-    "antenna.base.max_average_epochs": ("run", "rtksvr.c:921"),
-    "antenna.base.init_reset": ("run", "rtksvr.c:1249"),
+    "positioning.solution_type": ("post", "postpos.c:2003; rtksvr.c never reads it"),
+    "files.eop": ("post", "postpos.c:1910"),
+    "files.station_pos": ("post", "postpos.c:1973"),
+    "files.trace": ("post", "postpos.c:1896; rtkrcv.c:2040 opens rtkrcv_*.trace instead"),
+    "output.options": ("post", "postpos.c:229"),
+    "output.static_solution": ("post", "postpos.c:871"),
+    "input.rinex.option_1": ("post", "postpos.c:1510"),
+    "input.rinex.option_2": ("post", "postpos.c:1510"),
+    "files.temp_dir": ("run", "rcvcmd.c:918"),
+    "antenna.base.max_average_epochs": ("run", "rtksvr.c:995"),
+    "antenna.base.init_reset": ("run", "rtksvr.c:1368"),
 }
 
 # MRTKLIB keys the UI writes some other way.
@@ -149,7 +149,7 @@ def backend_map() -> dict[str, set[str]]:
 
 
 def mrtklib_sources(repo: Path, tag: str) -> dict[str, str]:
-    data = subprocess.run(["git", "-C", str(repo), "archive", tag, "src/core/mrtk_toml.c", "apps/rtkrcv/rtkrcv.c"],
+    data = subprocess.run(["git", "-C", str(repo), "archive", tag, "src/core/mrtk_toml.c", "apps/rtkrcv/rcvcmd.c"],
                           check=True, capture_output=True).stdout
     with tarfile.open(fileobj=BytesIO(data)) as tar:
         return {m.name: tar.extractfile(m).read().decode(errors="ignore") for m in tar.getmembers() if m.isfile()}
@@ -174,11 +174,12 @@ def main() -> None:
     tag = (ROOT / ".mrtklib-version").read_text().strip()
 
     src = mrtklib_sources(args.mrtklib, tag)
-    toml_c, rtkrcv_c = src["src/core/mrtk_toml.c"], src["apps/rtkrcv/rtkrcv.c"]
+    toml_c, rcvcmd_c = src["src/core/mrtk_toml.c"], src["apps/rtkrcv/rcvcmd.c"]
     mapping_block = toml_c[toml_c.index("toml_mapping[]"): toml_c.index("toml_alias[]")]
     mapping = {f"{s}.{k}": legacy for s, k, legacy in re.findall(r'\{"([^"]+)", *"([^"]+)", *"([^"]+)"\}', mapping_block)}
     mapping["positioning.systems"] = "(navsys list)"
-    run_registered = set(re.findall(r'\{"([a-z0-9_-]+)", *-?\d+, *\(void\s*\*\)', rtkrcv_c))
+    run_registered = set(re.findall(r'\{"([a-z0-9_-]+)", *-?\d+, *\(void\s*\*\)', rcvcmd_c))
+    assert "inpstr1-path" in run_registered, "run-only options not found in rcvcmd.c"
 
     fe = frontend_map()
     be = backend_map()
@@ -198,7 +199,7 @@ def main() -> None:
         if key in APP_ONLY:
             return f"{APP_ONLY[key][0]} only ({APP_ONLY[key][1]})"
         if mapping.get(key) in run_registered:
-            return "run only (rtkrcv.c option)"
+            return "run only (rcvcmd.c option)"
         return "both"
 
     for key in sorted(toml_to_fe):
@@ -228,7 +229,7 @@ def main() -> None:
         "- **Control**: the form reads the field (`config.a.b` in",
         "  `ProcessingConfigTabs.tsx`, found by a text search).",
         "- **Read by**: `post only` / `run only` were checked in the MRTKLIB source (file",
-        "  and line given), or the option is registered in `rtkrcv.c` only. The form",
+        "  and line given), or the option is registered in `rcvcmd.c` only. The form",
         "  disables those controls in the other mode, and hides the Server section in",
         "  Post-processing. `both` means not checked one by one: the option is in the",
         "  shared option table.",

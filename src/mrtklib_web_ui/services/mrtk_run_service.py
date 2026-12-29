@@ -29,6 +29,12 @@ logger = logging.getLogger(__name__)
 # (rtkrcv.nav, reused on the next start) relative to it, so keep it
 # in /workspace where the user can reach them.
 RUN_WORKDIR = WORKSPACE_ROOT / "rtlog" / "rtkrcv"
+
+# `mrtk run -s` prints what resolve_correction() (mrtk_opt.c) refuses, such as
+# "error: invalid satellite_ephemeris=brdc for correction=igs, ..." or
+# "error: correction=southpan-pvs supports float PPP only ...", and stays
+# alive with its server stopped.
+CONFIG_REFUSED = re.compile(r"error: (invalid \w+=|correction=)")
 TRACE_POLL_INTERVAL = 0.5
 
 # ── Status parsing ───────────────────────────────────────────────────────────
@@ -1082,6 +1088,11 @@ class MrtkRunService:
                         await self._log_callback(
                             "[ERROR] mrtk could not read the generated config and runs with its "
                             "defaults: none of the settings apply, streams included."
+                        )
+                    elif CONFIG_REFUSED.match(text):
+                        await self._log_callback(
+                            "[ERROR] mrtk refused the configuration (see the line above) and does not "
+                            "process anything. Stop it, change the setting and start again."
                         )
         except asyncio.CancelledError:
             pass

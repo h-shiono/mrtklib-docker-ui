@@ -75,7 +75,6 @@
         "iono_compensation": "off",
         "partial_ar": false,
         "shapiro_delay": false,
-        "exclude_qzs_ref": false,
         "no_phase_bias_adj": false,
         "gps_frequency": "auto",
         "qzs_frequency": "auto",
@@ -107,7 +106,7 @@
         "ratio1": 0.9999,
         "ratio5": 0.0,
         "ratio6": 0.0,
-        "alpha": "0.1%",
+        "alpha": "5%",
         "elevation_mask": 0.0,
         "hold_elevation": 0.0,
         "max_pdop_ar": 0.0,
@@ -398,7 +397,6 @@
         "iono_compensation": "off",
         "partial_ar": false,
         "shapiro_delay": false,
-        "exclude_qzs_ref": false,
         "no_phase_bias_adj": false,
         "gps_frequency": "auto",
         "qzs_frequency": "auto",
@@ -432,7 +430,7 @@
       "thresholds": {
         "ratio": 3.0,
         "ratio1": 0.9999,
-        "alpha": "0.1%",
+        "alpha": "5%",
         "elevation_mask": 0.0,
         "hold_elevation": 0.0
       },
