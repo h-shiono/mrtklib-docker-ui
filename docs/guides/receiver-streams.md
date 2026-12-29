@@ -56,6 +56,9 @@ Septentrio, adds the signal tracking it needs. On u-blox it applies to the port
 the stream is connected to, unless you pick another one. On Septentrio, **Load
 into** puts it in a stream column of its own.
 
+Over a serial port, use 115200 baud or more: the Septentrio MADOCA-PPP preset
+outputs about 8 kB/s under an open sky.
+
 Change any box if you need to. **Apply** shows the commands, then sends only
 what changed. u-blox settings go to RAM and are read back.
 

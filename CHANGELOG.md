@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-30
+
+Corrected receiver presets for Septentrio. Apply them to your receiver again, see
+[the release notes](docs/releases/release-notes-v0.5.3.md).
+
 ### Fixed
 - Streams → Receiver: the Septentrio presets now also output the raw navigation
   messages (GPSRawCA, GALRawINAV, ...). They only had the decoded ephemerides,
