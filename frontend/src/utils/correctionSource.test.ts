@@ -28,7 +28,7 @@ describe('changeCorrectionSource (#274)', () => {
     const madoca = changeCorrectionSource(ppp, { correction: 'qzs-madoca' });
     expect(pair(madoca)).toEqual(['dual-freq', 'off']);
     for (const from of [ppp, madoca]) {
-      expect(changeCorrectionSource(from, { positioningMode: 'kinematic' })).toEqual(D);
+      expect(changeCorrectionSource(from, { positioningMode: D.positioning.positioningMode })).toEqual(D);
       expect(pair(changeCorrectionSource(from, { positioningMode: 'ppp-rtk' }))).toEqual(['broadcast', 'continuous']);
     }
   });

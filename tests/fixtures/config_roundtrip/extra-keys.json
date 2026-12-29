@@ -1,7 +1,7 @@
 {
   "config": {
     "positioning": {
-      "positioning_mode": "kinematic",
+      "positioning_mode": "single",
       "correction": "auto",
       "frequency": "l1+l2",
       "signal_mode": "frequency",
@@ -333,7 +333,7 @@
   },
   "toml": {
     "positioning": {
-      "mode": "kinematic",
+      "mode": "single",
       "correction": "auto",
       "frequency": "l1+2",
       "solution_type": "forward",
@@ -505,9 +505,9 @@
       },
       "base": {
         "position_type": "llh",
-        "position_1": 0.0,
+        "position_1": 90.0,
         "position_2": 0.0,
-        "position_3": 0.0,
+        "position_3": -6335367.6285,
         "type": "",
         "delta_e": 0.0,
         "delta_n": 0.0,
@@ -590,6 +590,8 @@
     "receiver.reference_type",
     "antenna.rover.antenna_type_enabled",
     "antenna.rover.antenna_type",
+    "antenna.base.mode",
+    "antenna.base.values",
     "antenna.base.antenna_type_enabled",
     "antenna.base.antenna_type",
     "output.debug_trace",

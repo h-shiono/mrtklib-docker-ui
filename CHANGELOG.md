@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Changed
+- The form starts with positioning mode *Single* instead of *Kinematic*, as
+  MRTKLIB does, so Post-processing needs no base station file to begin with. A
+  TOML without a mode is read as *Single* too. The settings your browser
+  remembers and your presets keep their mode.
 - MRTKLIB 0.7.19 → 0.7.21 (#267). Some results change; see
   [the upgrade notes](docs/deployment/upgrade.md#upgrading-to-v052).
 - **AR Significance Level** defaults to `5%` instead of `0.1%` (#267). MRTKLIB

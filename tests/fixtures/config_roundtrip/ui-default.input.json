@@ -1,6 +1,6 @@
 {
   "positioning": {
-    "positioning_mode": "kinematic",
+    "positioning_mode": "single",
     "correction": "none",
     "frequency": "l1+l2",
     "signal_mode": "frequency",
