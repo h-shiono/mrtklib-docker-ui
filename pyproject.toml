@@ -24,9 +24,8 @@ dev = [
     "ruff>=0.8.0",
 ]
 docs = [
-    "mkdocs-material>=9.5",
-    "mkdocs-minify-plugin>=0.8",
-    "pymdown-extensions>=10.9",
+    "pyyaml>=6.0",
+    "zensical~=0.1.8",
 ]
 
 [build-system]

@@ -97,10 +97,13 @@ jobs:
         with:
           python-version: '3.12'
 
-      # --strict: broken links, missing anchors and pages left out of the
-      # nav fail the build (validation in mkdocs.yml).
+      # --strict: broken links and missing anchors fail the build.
       - name: Build documentation site
-        run: uv run --locked --only-group docs mkdocs build --strict
+        run: uv run --locked --only-group docs zensical build --clean --strict
+
+      # Zensical does not report a page left out of the nav.
+      - name: Check that every page is in the nav
+        run: uv run --locked --only-group docs python scripts/check_docs_nav.py
 
   docker:
     runs-on: ubuntu-latest
