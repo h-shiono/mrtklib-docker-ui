@@ -1,6 +1,7 @@
 /**
  * API client for mrtk run (real-time processing) endpoints
  */
+import { apiErrorMessage } from '../utils/apiError';
 
 const API_BASE = '/api/mrtk-run';
 
@@ -22,7 +23,7 @@ export interface MrtkRunStatusResponse {
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(error.detail || `HTTP ${response.status}`);
+    throw new Error(apiErrorMessage(error, `HTTP ${response.status}`));
   }
   return response.json();
 }

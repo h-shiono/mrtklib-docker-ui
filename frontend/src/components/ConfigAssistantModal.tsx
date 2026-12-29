@@ -16,6 +16,7 @@ import { IconSparkles, IconAlertTriangle } from '@tabler/icons-react';
 import { tomlToConfig } from '../utils/tomlImport';
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
 import { FONT_SIZE } from '../utils/typography';
+import { apiErrorMessage } from '../utils/apiError';
 
 type ModalState = 'idle' | 'loading' | 'result' | 'error';
 
@@ -53,7 +54,7 @@ export function ConfigAssistantModal({ opened, onClose, mode, onApply }: ConfigA
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Generation failed' }));
-        throw new Error(err.detail || 'Generation failed');
+        throw new Error(apiErrorMessage(err, 'Generation failed'));
       }
       const data = await res.json();
       setGeneratedToml(data.toml);
@@ -73,7 +74,7 @@ export function ConfigAssistantModal({ opened, onClose, mode, onApply }: ConfigA
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Import failed' }));
-        throw new Error(err.detail || 'Import failed');
+        throw new Error(apiErrorMessage(err, 'Import failed'));
       }
       const { config: parsed } = await res.json();
       const mapped = tomlToConfig(parsed);

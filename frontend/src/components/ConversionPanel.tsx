@@ -855,6 +855,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                   value={form.receiverFormat}
                   onChange={v => setForm(prev => ({ ...prev, receiverFormat: v || '' }))}
                   data={RECEIVER_FORMATS}
+                  allowDeselect={false}
                 />
               </FormRow>
               <FormRow label="Receiver Options">
@@ -902,6 +903,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                   value={form.rinexVersion}
                   onChange={v => setForm(prev => ({ ...prev, rinexVersion: v || '3.04' }))}
                   data={RINEX_VERSIONS}
+                  allowDeselect={false}
                 />
               </FormRow>
               <FormRow label="Output Directory">
@@ -1143,6 +1145,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                     value={form.traceLevel}
                     onChange={v => setForm(prev => ({ ...prev, traceLevel: v || '0' }))}
                     data={TRACE_LEVELS}
+                  allowDeselect={false}
                   />
                 </FormRow>
               </CollapsibleSection>

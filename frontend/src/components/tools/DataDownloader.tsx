@@ -605,6 +605,7 @@ export function DataDownloader() {
               label="Session"
               data={SESSION_OPTIONS}
               value={qzssSession}
+              allowDeselect={false}
               onChange={(v) => setQzssSession(v ?? 'a')}
             />
             {qzssType === 'MADOCA' && (
@@ -612,6 +613,7 @@ export function DataDownloader() {
                 label="PRN"
                 data={PRN_OPTIONS}
                 value={qzssPrn}
+                allowDeselect={false}
                 onChange={(v) => setQzssPrn(v ?? 'Q01')}
               />
             )}
@@ -664,12 +666,14 @@ export function DataDownloader() {
               label="Product type"
               data={PRODUCT_TYPE_OPTIONS}
               value={igsProductType}
+              allowDeselect={false}
               onChange={(v) => setIgsProductType(v ?? 'brdc')}
             />
             <Select
               label="Analysis center"
               data={AC_OPTIONS}
               value={igsAc}
+              allowDeselect={false}
               onChange={(v) => setIgsAc(v ?? 'IGS')}
             />
           </Group>

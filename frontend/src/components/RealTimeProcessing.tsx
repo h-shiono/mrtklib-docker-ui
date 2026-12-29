@@ -3,7 +3,6 @@ import { useLocalStorage, useDisclosure, useElementSize } from '@mantine/hooks';
 import {
   Card,
   Stack,
-  Select,
   Text,
   Title,
   Group,
@@ -71,6 +70,8 @@ import { useReportLive } from '../hooks/useReportLive';
 import { useConfigLock } from '../hooks/useConfigLock';
 import { FailureCause } from './common/FailureCause';
 import { lastErrorLine } from '../utils/logSeverity';
+import { apiErrorMessage } from '../utils/apiError';
+import { ConfigSelect } from './common/ConfigSelect';
 
 /** A live position kept for the Chart tab. */
 interface PositionPoint {
@@ -141,8 +142,8 @@ function StreamEditor({
     <Stack gap={6}>
       <Text size="xs" fw={600} mb={2}>{label}</Text>
       <FormRow label="Type">
-        <Select size="xs" value={stream.type}
-          onChange={(v) => onChange({ ...stream, type: v as StreamType })}
+        <ConfigSelect value={stream.type}
+          onChange={(type) => onChange({ ...stream, type })}
           data={STREAM_TYPES} style={{ flex: 1 }} />
       </FormRow>
       <FormRow label="Path">
@@ -160,8 +161,8 @@ function StreamEditor({
           styles={{ input: { fontFamily: MONO } }} />
       </FormRow>
       <FormRow label="Format">
-        <Select size="xs" value={stream.format}
-          onChange={(v) => onChange({ ...stream, format: v as StreamFormat })}
+        <ConfigSelect value={stream.format}
+          onChange={(format) => onChange({ ...stream, format })}
           data={formats} disabled={isOff} style={{ flex: 1 }} />
       </FormRow>
       {showNmea && !isOff && (
@@ -428,7 +429,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Import failed' }));
-        throw new Error(err.detail || 'Import failed');
+        throw new Error(apiErrorMessage(err, 'Import failed'));
       }
       const { config: parsed } = await res.json();
       const mapped = tomlToConfig(parsed);

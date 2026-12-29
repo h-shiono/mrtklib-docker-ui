@@ -1,6 +1,7 @@
 /**
  * API client for mrtk relay endpoints
  */
+import { apiErrorMessage } from '../utils/apiError';
 
 const API_BASE = '/api/mrtk-relay';
 
@@ -50,7 +51,7 @@ export interface StopRequest {
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(error.detail || 'API request failed');
+    throw new Error(apiErrorMessage(error, 'API request failed'));
   }
   return response.json();
 }

@@ -69,6 +69,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   generated TOML invalid (#263).
 - Real-time shows an `[ERROR]` line when `mrtk` cannot read the generated
   configuration (#263).
+- Clicking the option that is already selected no longer changes a field (#282).
+  It emptied **Type** and **Format** in Real-time, where Start then failed, and
+  **Type** in Streams. Some fields of the RINEX Converter and the Data
+  Downloader went back to their default.
+- A request the server refuses as invalid shows the field and the reason
+  instead of `[object Object]` (#282).
 
 ## [0.5.1] - 2026-12-23
 
