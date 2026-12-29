@@ -63,7 +63,11 @@ be picked by hand.
   from the receiver.
 - A **preset** (raw observations, CLAS L6D, MADOCA L6E, Galileo HAS E6,
   BeiDou B2b, SouthPAN PVS) checks the blocks that MRTKLIB's quick-start
-  guide for that service lists, and adds the signal tracking it needs.
+  guide for that service lists, and adds the signal tracking it needs. It
+  also checks the raw navigation messages (GPSRawCA, GALRawINAV, ...): the
+  receiver sends the decoded ephemerides (GPSNav, GALNav, ...) only when they
+  change, which can take up to two hours. GLONASS has only the raw form
+  (GLORawCA), BeiDou B2b only the decoded one.
 - Change any box, then **Apply** sends only what changed, showing the
   commands first.
 - The tab also shows the ports' input and output and the tracked signals, and

@@ -12,11 +12,21 @@ export type SeptentrioModel = 'mosaic-G5' | 'mosaic-X5' | 'mosaic-CLAS';
 
 export const SEPTENTRIO_MODELS: SeptentrioModel[] = ['mosaic-G5', 'mosaic-X5', 'mosaic-CLAS'];
 
-/** Ephemerides as the receiver decodes them (the GPSNav-style blocks
- *  MRTKLIB reads), and the receiver's own position, which the Monitor shows
- *  and #137 compares against. */
-const GPS_GAL_NAV = ['GPSNav', 'GALNav'];
-const ALL_NAV = ['GPSNav', 'GLONav', 'GALNav', 'BDSNav', 'QZSNav'];
+/** Ephemerides, in two forms that MRTKLIB both reads. The receiver sends a
+ *  decoded block (GPSNav, ...) only when the ephemeris changes, whatever the
+ *  stream's interval, so a program that connects later may wait up to two
+ *  hours for it. The raw navigation messages repeat all the time (GPS and
+ *  Galileo: a full ephemeris every 30 s), so every service needs them too. */
+const GPS_GAL_NAV = ['GPSNav', 'GALNav', 'GPSRawCA', 'GALRawINAV'];
+const QZS_NAV = ['QZSNav', 'QZSRawL1CA'];
+/** No GLONav: MRTKLIB numbers its ephemerides differently (IODE in minutes)
+ *  from those of GLORawCA (15-minute steps, as the MADOCA corrections use), so
+ *  with both, GLONASS drops out for about 100 s after every update. */
+const ALL_NAV = [...GPS_GAL_NAV, ...QZS_NAV, 'BDSNav', 'GLORawCA', 'BDSRaw'];
+/** SouthPAN PVS corrects the Galileo F/NAV ephemeris, not I/NAV. */
+const GPS_GAL_FNAV = ['GPSNav', 'GALNav', 'GPSRawCA', 'GALRawFNAV'];
+/** The receiver's own position, which the Monitor shows and #137 compares
+ *  against. */
 const POSITION = ['PVTGeodetic'];
 
 export type PresetId = 'raw' | 'clas' | 'madoca' | 'has' | 'b2b' | 'southpan';
@@ -104,7 +114,7 @@ export function presetSelection(id: PresetId, model: SeptentrioModel, tracking?:
   let sel: PresetSelection;
   switch (id) {
     case 'clas':
-      sel = qzsL6('L6D', ['QZSRawL6D'], [...GPS_GAL_NAV, 'QZSNav']);
+      sel = qzsL6('L6D', ['QZSRawL6D'], [...GPS_GAL_NAV, ...QZS_NAV]);
       break;
     case 'madoca':
       // The MADOCA-PPP positioning preset also uses GLONASS and BeiDou.
@@ -114,12 +124,13 @@ export function presetSelection(id: PresetId, model: SeptentrioModel, tracking?:
       sel = { blocks: ['MeasEpoch', 'GALRawCNAV', ...GPS_GAL_NAV, ...POSITION], commands: track(['GALE6BC'], tracking) };
       break;
     case 'b2b':
-      // B-CNAV1 comes from B1C.
+      // B-CNAV1 comes from B1C. Only the decoded block: MRTKLIB does not read
+      // BDSRawB1C, so the ephemeris arrives with its next (hourly) update.
       sel = { blocks: ['MeasEpoch', 'BDSRawB2b', 'BDSCNav1', ...POSITION], commands: track(['BDSB2b', 'BDSB1C'], tracking) };
       break;
     case 'southpan':
       // Observations on GPS L5 and Galileo E5a, messages on SBAS L5.
-      sel = { blocks: ['MeasEpoch', 'GEORawL5', ...GPS_GAL_NAV, ...POSITION], commands: track(['GEOL5', 'GPSL5', 'GALE5a'], tracking) };
+      sel = { blocks: ['MeasEpoch', 'GEORawL5', ...GPS_GAL_FNAV, ...POSITION], commands: track(['GEOL5', 'GPSL5', 'GALE5a'], tracking) };
       break;
     default:
       sel = { blocks: ['MeasEpoch', ...ALL_NAV, ...POSITION], commands: [] };
