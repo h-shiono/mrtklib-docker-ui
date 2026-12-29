@@ -51,15 +51,3 @@
 [data-md-color-scheme="default"] .md-nav__item .md-nav__link--active {
   color: #1d4ed8;
 }
-
-/* Header search on the daylight header: a field, as in the app. */
-@media screen and (min-width: 60em) {
-  [data-md-color-scheme="default"] .md-search__input {
-    background-color: #f4f6f8;
-    box-shadow: inset 0 0 0 1px #8a939e;
-  }
-  [data-md-color-scheme="default"] .md-search__input::placeholder,
-  [data-md-color-scheme="default"] .md-search__input + .md-search__icon {
-    color: #5c6670;
-  }
-}

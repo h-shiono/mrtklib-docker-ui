@@ -45,15 +45,13 @@ theme:
     repo: fontawesome/brands/github
     logo: mrtklib/logo
 
-# Warnings fail `mkdocs build --strict` (CI): a page left out of the nav, a
-# broken link or a missing anchor.
+# Read by Zensical, which takes the MkDocs format. A broken link or a missing
+# anchor fails `zensical build --strict` (CI). Zensical does not check the nav:
+# scripts/check_docs_nav.py does.
 validation:
-  nav:
-    omitted_files: warn
-    not_found: warn
   links:
     absolute_links: relative_to_docs
-    unrecognized_links: warn
+    not_found: warn
     anchors: warn
 
 plugins:
