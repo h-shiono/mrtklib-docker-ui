@@ -139,6 +139,19 @@ describe('NtripPathFields', () => {
     expect(path()).toBe('user:secret@new.example:2102/MOUNT');
   });
 
+  it.each([
+    ['newuser:@new.example:2101/N', 'newuser@new.example:2101/N'],
+    ['newuser@new.example:2101/N', 'newuser@new.example:2101/N'],
+    [':newpass@new.example:2101/N', ':newpass@new.example:2101/N'],
+    ['@new.example:2101/N', 'new.example:2101/N'],
+  ])('pasting %s does not send the old credentials to the new caster', async (text, expected) => {
+    const user = userEvent.setup();
+    renderWithMantine(<Harness type="ntripcli" initial="olduser:secret@old.example:2101/M" />);
+    await user.click(host());
+    await user.paste(text);
+    expect(path()).toBe(expected);
+  });
+
   it('trims a trailing newline so it does not land in the mountpoint', async () => {
     const user = userEvent.setup();
     renderWithMantine(<Harness type="ntripcli" />);

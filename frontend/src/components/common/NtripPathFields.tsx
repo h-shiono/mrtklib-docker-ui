@@ -68,17 +68,22 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
     const pasted = e.clipboardData.getData('text').trim();
     const text = pasted.replace(NTRIP_SCHEME, '');
     const parsed = parseNtripPath(text);
-    const compound = parsed.port || parsed.mount || parsed.user || parsed.password;
+    const hasCredentials = text.includes('@');
+    const compound = parsed.port || parsed.mount || hasCredentials;
     if (!compound && text === pasted) return;
     e.preventDefault();
     // Only overwrite the fields the paste carries, so `host:port` keeps an
-    // existing user / password / mountpoint. A field this type hides is left.
+    // existing user / password / mountpoint. Credentials go together: a paste
+    // with an '@' replaces both, also with an empty one, or the old password
+    // would go to the new caster. A field this type hides is left.
     const patch: Partial<NtripFields> = {};
     if (parsed.host) patch.host = parsed.host;
     if (parsed.port) patch.port = parsed.port;
     if (parsed.mount) patch.mount = parsed.mount;
-    if (parsed.password) patch.password = parsed.password;
-    if (parsed.user && showUser) patch.user = parsed.user;
+    if (hasCredentials) {
+      patch.password = parsed.password;
+      if (showUser) patch.user = parsed.user;
+    }
     update(patch);
   };
 

@@ -21,7 +21,8 @@ the Quectel LG290P and the DATAGNSS MA-10P. What to check when you upgrade is in
   says what to connect for both receivers, and which preset setting to change.
 - RINEX Converter: receiver format **Quectel QGC (LG290P)** (#268).
 - Streams: a whole NTRIP path pasted into **Host** is split into the separate
-  fields (#265, #270, contributed by @yasunorioi).
+  fields (#265, #270, contributed by @yasunorioi). A path with a user or a
+  password replaces both, so the old password is not sent to the new caster.
 
 ### Changed
 - The form starts with positioning mode *Single* instead of *Kinematic*, as

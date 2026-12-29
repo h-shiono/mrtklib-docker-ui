@@ -104,7 +104,8 @@ Three cases are not converted:
 
 - a TOML exported from an older version that you give directly to `mrtk`
   0.7.20 or later, outside the UI. Import it and export it again.
-- a TOML written by hand with `alpha = "0.1%"` and without `exclude_qzs_ref`.
+- a TOML with `alpha = "0.1%"` and without `exclude_qzs_ref`: written by hand,
+  or converted from a `.conf` with MRTKLIB's `conf2toml.py`.
   The UI takes that value as your choice and keeps it.
 
 The Septentrio receiver preset **MADOCA-PPP (QZSS L6E)** in Streams now outputs
