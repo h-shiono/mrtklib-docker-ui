@@ -48,13 +48,57 @@ export function normalizeConfig(config: MrtkPostConfig, { legacy, hasCorrection 
   };
 }
 
+/** `code_innovation` as mrtk reads it: a negative value is "not set". */
+export function optionalThreshold(v: unknown): number | null {
+  return typeof v === 'number' && v >= 0 ? v : null;
+}
+
+/**
+ * Keys that had no form field in an older version were kept in extraToml.
+ * Move them into their fields: a key the form owns never comes from there,
+ * and the form would show (and, for the factor, write) its default instead.
+ */
+function adoptExtraKeys(config: MrtkPostConfig): MrtkPostConfig {
+  const extra = config.extraToml;
+  if (!isPlainObject(extra)) return config;
+  const rejection = isPlainObject(extra.rejection) ? { ...extra.rejection } : {};
+  const kalman = isPlainObject(extra.kalman_filter) ? { ...extra.kalman_filter } : {};
+  const measurement = isPlainObject(kalman.measurement_error) ? { ...kalman.measurement_error } : {};
+  const factor = measurement.semicodeless_code_factor;
+  if (!('code_innovation' in rejection) && factor === undefined) return config;
+
+  const next = { ...config, extraToml: { ...extra } };
+  if ('code_innovation' in rejection) {
+    next.rejection = { ...config.rejection, codeInnovation: optionalThreshold(rejection.code_innovation) };
+    delete rejection.code_innovation;
+    next.extraToml.rejection = rejection;
+  }
+  if (factor !== undefined) {
+    if (typeof factor === 'number') {
+      next.kalmanFilter = {
+        ...config.kalmanFilter,
+        measurementError: { ...config.kalmanFilter.measurementError, semicodelessCodeFactor: factor },
+      };
+    }
+    delete measurement.semicodeless_code_factor;
+    kalman.measurement_error = measurement;
+    if (Object.keys(measurement).length === 0) delete kalman.measurement_error;
+    next.extraToml.kalman_filter = kalman;
+  }
+  for (const table of ['rejection', 'kalman_filter']) {
+    const t = next.extraToml[table];
+    if (isPlainObject(t) && Object.keys(t).length === 0) delete next.extraToml[table];
+  }
+  return next;
+}
+
 /** Form state (camelCase) saved by this or an older version of the UI. */
 export function readFormState(stored: unknown): MrtkPostConfig {
   if (!isPlainObject(stored)) return DEFAULT_MRTK_POST_CONFIG;
   const pos = isPlainObject(stored.positioning) ? stored.positioning : {};
   const corr = isPlainObject(pos.corrections) ? pos.corrections : {};
   const legacy = 'excludeQzsRef' in corr;
-  const config = withDefaults(DEFAULT_MRTK_POST_CONFIG, stored);
+  const config = adoptExtraKeys(withDefaults(DEFAULT_MRTK_POST_CONFIG, stored));
   if (legacy) {
     // withDefaults keeps stored keys the form no longer has. Left in, the
     // marker would turn a 0.1% chosen later into 5% on every reload.

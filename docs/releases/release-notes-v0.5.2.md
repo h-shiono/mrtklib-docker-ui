@@ -58,6 +58,11 @@ conversions and the list of results that change.
   [#247](https://github.com/h-shiono/mrtklib-docker-ui/issues/247)).
 - **RINEX Converter** reads Quectel QGC files
   ([#268](https://github.com/h-shiono/mrtklib-docker-ui/issues/268)).
+- **Three more settings in the form**: the Doppler cycle slip threshold, the code
+  innovation threshold (DGPS and RTK) and the semi-codeless code factor (PPP). A
+  TOML could already set them
+  ([#231](https://github.com/h-shiono/mrtklib-docker-ui/issues/231),
+  [#248](https://github.com/h-shiono/mrtklib-docker-ui/issues/248)).
 - **Paste a whole NTRIP path into Host** in Streams, and it is split into the
   separate fields
   ([#265](https://github.com/h-shiono/mrtklib-docker-ui/pull/265),

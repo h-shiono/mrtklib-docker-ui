@@ -102,6 +102,7 @@ export function configToBackend(config: MrtkPostConfig): Record<string, unknown>
     },
     rejection: {
       innovation: config.rejection.innovation,
+      code_innovation: config.rejection.codeInnovation,
       l1_l2_residual: config.rejection.l1L2Residual,
       dispersive: config.rejection.dispersive,
       non_dispersive: config.rejection.nonDispersive,
@@ -132,6 +133,7 @@ export function configToBackend(config: MrtkPostConfig): Record<string, unknown>
         snr_error: kf.measurementError.snrError,
         ionosphere: kf.measurementError.ionosphere,
         troposphere: kf.measurementError.troposphere,
+        semicodeless_code_factor: kf.measurementError.semicodelessCodeFactor,
       },
       initial_std: {
         bias: kf.initialStd.bias,

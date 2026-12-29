@@ -20,6 +20,10 @@ the Quectel LG290P and the DATAGNSS MA-10P. What to check when you upgrade is in
 - [Real-time with open correction services](docs/guides/realtime-services.md)
   says what to connect for both receivers, and which preset setting to change.
 - RINEX Converter: receiver format **Quectel QGC (LG290P)** (#268).
+- Configuration: fields for the Doppler cycle slip threshold (#231), and for two
+  keys of MRTKLIB 0.7.19 (#248): **Code Innovation Threshold** (DGPS and RTK;
+  empty is not the same as 0) and **Semi-codeless Code Factor** (PPP). A value
+  from an imported TOML now shows in the form.
 - Streams: a whole NTRIP path pasted into **Host** is split into the separate
   fields (#265, #270, contributed by @yasunorioi). A path with a user or a
   password replaces both, so the old password is not sent to the new caster.

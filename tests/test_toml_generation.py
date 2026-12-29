@@ -86,6 +86,8 @@ svc = MrtkPostService()
 
 def _shift(v):
     """Numbers (also inside nested lists) moved off their default."""
+    if v is None:  # an optional number
+        return 1.5
     if isinstance(v, list):
         return [_shift(x) for x in v]
     if isinstance(v, bool):
@@ -191,6 +193,14 @@ def test_every_config_field_reaches_the_toml():
     assert unreached == NOT_EMITTED, (
         f"fields never written to the TOML: {sorted(unreached - NOT_EMITTED)}"
     )
+
+
+def test_code_innovation_unset_is_not_zero():
+    """mrtk uses `innovation` when the key is absent, and no test for 0 (#248)."""
+    cfg = MrtkPostConfig()
+    assert "code_innovation" not in tomllib.loads(svc.generate_conf_file(cfg))["rejection"]
+    cfg = _set(cfg, ("rejection", "code_innovation"), 0.0)
+    assert tomllib.loads(svc.generate_conf_file(cfg))["rejection"]["code_innovation"] == 0
 
 
 def test_non_default_values_round_trip():

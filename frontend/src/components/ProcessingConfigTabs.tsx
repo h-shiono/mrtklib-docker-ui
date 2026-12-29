@@ -54,6 +54,7 @@ import { SignalSelectModal } from './SignalSelectModal';
 import { FileBrowserModal } from './FileBrowserModal';
 import { OptionLabel, ComboLabel } from './common/OptionLabel';
 import { ConfigNumberInput } from './common/ConfigNumberInput';
+import { OptionalNumberInput } from './common/OptionalNumberInput';
 import { ConfigSelect } from './common/ConfigSelect';
 import { useModeDependentDisable } from '../hooks/useModeDependentDisable';
 import { DOCS_BASE as OPTION_DOCS_BASE } from '../config/optionMeta';
@@ -1811,6 +1812,14 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     style={{ flex: 1 }}
                   />
                 </Group>
+                <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
+                  <OptionLabel metaKey="slip.doppler" style={OPT_LABEL_STYLE} />
+                  <ConfigNumberInput aria-label={optionName("slip.doppler")}
+                    value={config.slipDetection.doppler}
+                    onChange={(doppler) => handleConfigChange({ ...config, slipDetection: { ...config.slipDetection, doppler } })}
+                    disabled={modeDisabled('slip.doppler')}
+                    min={0} decimalScale={3} hideControls style={{ flex: 1 }} />
+                </Group>
               </Stack>
 
               {/* Partial AR */}
@@ -1951,6 +1960,15 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                       onChange={(v) => handleConfigChange({...config, kalmanFilter: {...config.kalmanFilter, measurementError: {...config.kalmanFilter.measurementError, uraRatio: v}}})}
                       min={0} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                   </Group>
+                </Group>
+                {/* Semi-codeless code factor (#248): uncombined PPP only */}
+                <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
+                  <OptionLabel metaKey="kf.meas.semicodeless_code_factor" style={OPT_LABEL_STYLE} />
+                  <ConfigNumberInput aria-label={optionName('kf.meas.semicodeless_code_factor')}
+                    value={config.kalmanFilter.measurementError.semicodelessCodeFactor}
+                    onChange={(semicodelessCodeFactor) => handleConfigChange({ ...config, kalmanFilter: { ...config.kalmanFilter, measurementError: { ...config.kalmanFilter.measurementError, semicodelessCodeFactor } } })}
+                    disabled={modeDisabled('kf.meas.semicodeless_code_factor') || config.positioning.atmosphere.ionosphere === 'dual-freq'}
+                    min={0} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                 </Group>
                 {/* SNR Max / Error (v0.7.6) */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
@@ -2133,6 +2151,16 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                       onChange={(v) => handleConfigChange({...config, rejection: {...config.rejection, l1L2Residual: v}})}
                       disabled={modeDisabled('rejection.l1_l2_residual')} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                   </Group>
+                </Group>
+                {/* Code Innovation Threshold: empty is not 0 (#248) */}
+                <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
+                  <OptionLabel metaKey="rejection.code_innovation" style={OPT_LABEL_STYLE} />
+                  <OptionalNumberInput aria-label={optionName('rejection.code_innovation')}
+                    placeholder="Same as Innovation Threshold"
+                    value={config.rejection.codeInnovation}
+                    onChange={(codeInnovation) => handleConfigChange({ ...config, rejection: { ...config.rejection, codeInnovation } })}
+                    disabled={modeDisabled('rejection.code_innovation')}
+                    min={0} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                 </Group>
                 {/* Dispersive + Non-Dispersive Residual */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
@@ -3240,10 +3268,12 @@ export function TomlDrawer({ config, opened, onClose, streams }: { config: MrtkP
     L.push('');
     L.push('[rejection]');
     L.push(`innovation = ${config.rejection.innovation}`);
+    if (config.rejection.codeInnovation !== null) L.push(`code_innovation = ${config.rejection.codeInnovation}`);
     L.push(`gdop       = ${config.rejection.gdop}`);
     L.push('');
     L.push('[slip_detection]');
     L.push(`threshold = ${config.slipDetection.threshold}`);
+    if (config.slipDetection.doppler) L.push(`doppler   = ${config.slipDetection.doppler}`);
     L.push('');
     L.push('[kalman_filter]');
     L.push(`iterations    = ${kf.iterations}`);
@@ -3253,6 +3283,7 @@ export function TomlDrawer({ config, opened, onClose, streams }: { config: MrtkP
     L.push(`code_phase_ratio_L2 = ${kf.measurementError.codePhaseRatioL2}`);
     L.push(`phase               = ${kf.measurementError.phase}`);
     L.push(`doppler             = ${kf.measurementError.doppler}`);
+    if (kf.measurementError.semicodelessCodeFactor !== 1) L.push(`semicodeless_code_factor = ${kf.measurementError.semicodelessCodeFactor}`);
     L.push('');
     L.push('[kalman_filter.process_noise]');
     L.push(`bias            = ${_f(kf.processNoise.bias)}`);

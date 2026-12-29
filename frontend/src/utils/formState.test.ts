@@ -169,3 +169,36 @@ describe('withCorrectionSource', () => {
     for (const v of Object.values(EPHEMERIS_BY_CORRECTION)) expect(v.length).toBeGreaterThan(0);
   });
 });
+
+describe('keys that got a field (#248)', () => {
+  const stored = (extraToml: unknown) => {
+    const c = structuredClone(D) as unknown as Record<string, Record<string, unknown>>;
+    delete c.rejection.codeInnovation;
+    delete (c.kalmanFilter.measurementError as Record<string, unknown>).semicodelessCodeFactor;
+    return { ...c, extraToml };
+  };
+
+  it('moves them from the kept TOML keys into the form', () => {
+    const c = readFormState(stored({
+      rejection: { code_innovation: 0, future: 1 },
+      kalman_filter: { measurement_error: { semicodeless_code_factor: 1.5 }, future: 2 },
+    }));
+    expect(c.rejection.codeInnovation).toBe(0);
+    expect(c.kalmanFilter.measurementError.semicodelessCodeFactor).toBe(1.5);
+    expect(c.extraToml).toEqual({ rejection: { future: 1 }, kalman_filter: { future: 2 } });
+  });
+
+  it('leaves a configuration without them alone', () => {
+    const c = readFormState(stored({ future_table: { on: true } }));
+    expect(c.rejection.codeInnovation).toBeNull();
+    expect(c.kalmanFilter.measurementError.semicodelessCodeFactor).toBe(1);
+    expect(c.extraToml).toEqual({ future_table: { on: true } });
+  });
+
+  it('reads them from a TOML; negative is not set, as in mrtk', () => {
+    const c = tomlToConfig({ rejection: { code_innovation: -1 }, kalman_filter: { measurement_error: { semicodeless_code_factor: 2 } } });
+    expect(c.rejection.codeInnovation).toBeNull();
+    expect(c.kalmanFilter.measurementError.semicodelessCodeFactor).toBe(2);
+    expect(c.extraToml).toEqual({});
+  });
+});

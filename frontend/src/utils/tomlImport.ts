@@ -10,7 +10,7 @@
 
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
 import { DEFAULT_MRTK_POST_CONFIG } from '../types/mrtkPostConfig';
-import { normalizeConfig, readFormState } from './formState';
+import { normalizeConfig, optionalThreshold, readFormState } from './formState';
 
 type AnyDict = Record<string, unknown>;
 
@@ -361,6 +361,7 @@ function mapToml(toml: AnyDict): MrtkPostConfig {
     rejection: {
       ...d.rejection,
       innovation: get(rej, 'innovation', d.rejection.innovation),
+      codeInnovation: optionalThreshold(get<unknown>(rej, 'code_innovation', null)),
       gdop: get(rej, 'gdop', d.rejection.gdop),
       l1L2Residual: get(rej, 'l1_l2_residual', d.rejection.l1L2Residual),
       dispersive: get(rej, 'dispersive', d.rejection.dispersive),
@@ -393,6 +394,7 @@ function mapToml(toml: AnyDict): MrtkPostConfig {
         snrError: get(kfMe, 'snr_error', d.kalmanFilter.measurementError.snrError),
         ionosphere: get(kfMe, 'ionosphere', d.kalmanFilter.measurementError.ionosphere),
         troposphere: get(kfMe, 'troposphere', d.kalmanFilter.measurementError.troposphere),
+        semicodelessCodeFactor: get(kfMe, 'semicodeless_code_factor', d.kalmanFilter.measurementError.semicodelessCodeFactor),
       },
       initialStd: {
         bias: get(kfIs, 'bias', d.kalmanFilter.initialStd.bias),

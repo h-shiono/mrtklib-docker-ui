@@ -324,6 +324,7 @@ export interface AmbiguityResolutionConfig {
 
 export interface RejectionConfig {
   innovation: number;
+  codeInnovation: number | null; // null: not written, mrtk uses innovation; 0: no test
   l1L2Residual: number;
   dispersive: number;
   nonDispersive: number;
@@ -360,6 +361,7 @@ export interface MeasurementErrorConfig {
   snrError: number;       // SNR-dependent error term
   ionosphere: number;     // ionosphere estimation-error term (m)
   troposphere: number;    // troposphere estimation-error term (m)
+  semicodelessCodeFactor: number; // code sigma factor of GPS P(Y) codes, 1 = off
 }
 
 export interface InitialStdConfig {
@@ -689,6 +691,7 @@ export const DEFAULT_AMBIGUITY_RESOLUTION: AmbiguityResolutionConfig = {
 
 export const DEFAULT_REJECTION: RejectionConfig = {
   innovation: 30.0,
+  codeInnovation: null,
   l1L2Residual: 0.0,
   dispersive: 0.0,
   nonDispersive: 0.0,
@@ -721,6 +724,7 @@ export const DEFAULT_KALMAN_FILTER: KalmanFilterConfig = {
     snrError: 0.0,      // provisional
     ionosphere: 0.0,    // stats_erriono
     troposphere: 0.0,   // stats_errtrop
+    semicodelessCodeFactor: 1.0,
   },
   initialStd: {
     bias: 30.0,

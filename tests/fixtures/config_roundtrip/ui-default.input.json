@@ -132,6 +132,7 @@
   },
   "rejection": {
     "innovation": 30,
+    "code_innovation": null,
     "l1_l2_residual": 0,
     "dispersive": 0,
     "non_dispersive": 0,
@@ -161,7 +162,8 @@
       "snr_max": 0,
       "snr_error": 0,
       "ionosphere": 0,
-      "troposphere": 0
+      "troposphere": 0,
+      "semicodeless_code_factor": 1
     },
     "initial_std": {
       "bias": 30,

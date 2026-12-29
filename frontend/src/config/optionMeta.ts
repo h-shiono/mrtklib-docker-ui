@@ -350,6 +350,14 @@ const OPTION_META_DEF = {
     docsAnchor: '#rejection-criteria',
     modes: modes(MODE_SETS.RTK, MODE_SETS.PPP),
   },
+  'rejection.code_innovation': {
+    label: 'Code Innovation Threshold (m)',
+    description:
+      'Innovation threshold for the pseudorange alone. Empty: same as Innovation ' +
+      'Threshold. 0: no pseudorange test.',
+    docsAnchor: '#rejection-criteria',
+    modes: modes(MODE_SETS.DGPS, MODE_SETS.RTK),
+  },
   'rejection.l1_l2_residual': {
     label: 'L1/L2 Residual (sigma)',
     docsAnchor: '#rejection-criteria',
@@ -422,6 +430,15 @@ const OPTION_META_DEF = {
       'Baseline-length-dependent phase error. Proportional to rover-base distance.',
     docsAnchor: '#kalman-filter-measurement-error',
     modes: modes(MODE_SETS.RTK),
+  },
+  'kf.meas.semicodeless_code_factor': {
+    label: 'Semi-codeless Code Factor',
+    description:
+      'Multiplies the code error of GPS semi-codeless P(Y) signals (C1W, C2W, ...). ' +
+      '1 = off. Raise it, for example to 1.5, only when C2W is clearly noisier than C1C ' +
+      'in your data. Not used with Iono-Free LC.',
+    docsAnchor: '#kalman-filter-measurement-error',
+    modes: modes(MODE_SETS.PPP),
   },
   'kf.meas.ura_ratio': {
     label: 'URA Ratio',
