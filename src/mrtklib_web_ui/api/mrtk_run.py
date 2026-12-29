@@ -199,6 +199,9 @@ async def _start_locked(request: MrtkRunStartRequest) -> StartResponse:
         # Per-poll statuses carry no `running`; tell other connected clients
         # (e.g. a second tab) explicitly so their button flips to Stop.
         await _broadcast({"type": "status", "running": True})
+        if _service.config_refused:
+            # Not "started": it would follow the [ERROR] line and deny it (#274).
+            return StartResponse(status="ok", message="mrtk run is open but processes nothing: press Stop")
         return StartResponse(status="ok", message="mrtk run started")
     except RuntimeError as e:
         return StartResponse(status="error", message=str(e))

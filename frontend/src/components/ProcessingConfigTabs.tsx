@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import {
+  Alert,
   Box,
   Stack,
   Text,
@@ -19,6 +20,7 @@ import {
   Notification,
 } from '@mantine/core';
 import {
+  IconAlertTriangle,
   IconFolder,
   IconX,
   IconFile,
@@ -45,7 +47,8 @@ import type {
   SnrMaskConfig,
   StationPosition,
 } from '../types/mrtkPostConfig';
-import { validCorrections, validEphemeris, withCorrectionSource } from '../types/mrtkPostConfig';
+import { validCorrections, validEphemeris } from '../types/mrtkPostConfig';
+import { changeCorrectionSource, correctionConflict } from '../utils/correctionSource';
 import { SnrMaskModal } from './SnrMaskModal';
 import { SignalSelectModal } from './SignalSelectModal';
 import { FileBrowserModal } from './FileBrowserModal';
@@ -215,6 +218,16 @@ function AppOnlyNote({ app, what }: { app: 'post' | 'run'; what?: string }) {
     <Text size="xs" c="dimmed" style={{ fontSize: FONT_SIZE.label, paddingLeft: FORM_LABEL_WIDTH + FORM_LABEL_GAP }}>
       {what ? `${what}: ${text}.` : `${text[0].toUpperCase()}${text.slice(1)}.`}
     </Text>
+  );
+}
+
+/** The settings contradict the correction source: mrtk refuses to start (#274). */
+function ConflictNote({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <Alert role="status" color="yellow" variant="light" p="xs" icon={<IconAlertTriangle size={16} />}>
+      <Text style={{ fontSize: FONT_SIZE.label }}>mrtk refuses these settings: {text}</Text>
+    </Alert>
   );
 }
 
@@ -533,6 +546,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
   const runOnly = !isRealTime;
   const validCorr = validCorrections(config.positioning.positioningMode);
   const validEphem = validEphemeris(config.positioning.positioningMode, config.positioning.correction);
+  const conflict = correctionConflict(config);
   // Adaptive Filter applies only to PPP-RTK / VRS-RTK.
   const isAdaptiveMode = ['ppp-rtk', 'vrs-rtk'].includes(config.positioning.positioningMode);
   // Relative (differential) positioning modes — those that use a base station.
@@ -855,10 +869,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     value={config.positioning.positioningMode}
                     onChange={(newMode) =>
                       // Keeps correction and ephemeris valid (MRTKLIB rejects invalid combos)
-                      handleConfigChange({
-                        ...config,
-                        positioning: withCorrectionSource(config.positioning, { positioningMode: newMode }),
-                      })
+                      handleConfigChange(changeCorrectionSource(config, { positioningMode: newMode }))
                     }
                     data={[
                       { value: 'single', label: 'Single' },
@@ -881,17 +892,13 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                   <ConfigSelect aria-label={optionName("positioning.correction")}
                     size="xs"
                     value={config.positioning.correction}
-                    onChange={(value) =>
-                      handleConfigChange({
-                        ...config,
-                        positioning: withCorrectionSource(config.positioning, { correction: value }),
-                      })
-                    }
+                    onChange={(value) => handleConfigChange(changeCorrectionSource(config, { correction: value }))}
                     data={CORRECTION_OPTIONS.filter((o) => validCorr.includes(o.value))}
                     disabled={validCorr.length <= 1}
                     style={{ flex: 1 }}
                   />
                 </Group>
+                <ConflictNote text={conflict} />
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <OptionLabel metaKey="positioning.solution_type" style={OPT_LABEL_STYLE} />
                   <ConfigSelect aria-label={optionName("positioning.solution_type")}
@@ -1582,6 +1589,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     style={{ flex: 1 }}
                   />
                 </Group>
+                <ConflictNote text={conflict} />
                 {/* Per-system AR — GPS / GLO / BDS / QZS on one row */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <ComboLabel label="AR GPS/GLO/BDS/QZS" style={OPT_LABEL_STYLE}

@@ -12,6 +12,7 @@ from mrtklib_web_ui.api import mrtk_run
 class FakeService:
     def __init__(self) -> None:
         self.is_running = False
+        self.config_refused = False
         self.callbacks: dict = {}
 
     async def get_status(self):  # the WS handler must not query the console
@@ -214,3 +215,13 @@ def test_poll_reports_exit_code(monkeypatch, returncode, level):
     assert statuses[-1]["exited"] is True
     assert statuses[-1]["exit_code"] == returncode
     assert logs[-1].startswith(level)
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_refused_run_is_not_reported_as_started(client, refused):
+    """The message is logged after the [ERROR] line and must not deny it (#274)."""
+    c, fake = client
+    fake.config_refused = refused
+    r = c.post("/api/mrtk-run/start", json={"config": {}, "streams": {}}).json()
+    assert r["status"] == "ok"  # the process is there: the UI has to offer Stop
+    assert ("started" in r["message"]) is not refused

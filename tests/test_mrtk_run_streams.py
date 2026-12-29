@@ -262,7 +262,7 @@ def test_unreadable_config_is_reported_as_an_error():
     assert lines[2:] == ["[STDERR] other"]
 
 
-def _stderr_lines(data: bytes) -> list[str]:
+def _read_stderr(data: bytes) -> tuple[list[str], bool]:
     lines = []
 
     async def on_log(line):
@@ -275,9 +275,10 @@ def _stderr_lines(data: bytes) -> list[str]:
         service._process.stderr.feed_data(data)
         service._process.stderr.feed_eof()
         await service._read_stderr()
+        return service.config_refused
 
-    asyncio.run(run())
-    return lines
+    refused = asyncio.run(run())
+    return lines, refused
 
 
 @pytest.mark.parametrize("notice", [
@@ -287,12 +288,14 @@ def _stderr_lines(data: bytes) -> list[str]:
 ])
 def test_refused_config_is_reported_as_an_error(notice):
     """mrtk run stays alive with its server stopped, so only the log can tell (#267)."""
-    lines = _stderr_lines(f"{notice}\n".encode())
+    lines, refused = _read_stderr(f"{notice}\n".encode())
+    assert refused
     assert lines[0] == f"[STDERR] {notice}"
     assert lines[1].startswith("[ERROR] mrtk refused the configuration")
     assert len(lines) == 2
 
 
 def test_other_errors_are_not_a_refused_config():
-    lines = _stderr_lines(b"Error: vt is NULL\nno navigation data: rtkrcv.nav\n")
+    lines, refused = _read_stderr(b"Error: vt is NULL\nno navigation data: rtkrcv.nav\n")
+    assert not refused
     assert not [line for line in lines if line.startswith("[ERROR]")]
