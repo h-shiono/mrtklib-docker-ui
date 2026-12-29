@@ -117,6 +117,12 @@ describe('correction source and ephemeris when read (#267)', () => {
       .toEqual(['qzs-madoca', 'broadcast+ssrapc']);
   });
 
+  it('has MRTKLIB\'s default mode, and keeps the mode the browser stored', () => {
+    expect(D.positioning.positioningMode).toBe('single');
+    expect(tomlToConfig({ positioning: { elevation_mask: 10 } }).positioning.positioningMode).toBe('single');
+    expect(deserializeFormState(JSON.stringify(oldState({ positioningMode: 'kinematic' }))).positioning.positioningMode).toBe('kinematic');
+  });
+
   it('fills fields an older UI did not store', () => {
     const positioning: Dict = { ...D.positioning };
     delete positioning.bds2Sats;

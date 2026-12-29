@@ -607,7 +607,7 @@ export const DEFAULT_ATMOSPHERE: AtmosphereConfig = {
 };
 
 export const DEFAULT_POSITIONING: PositioningConfig = {
-  positioningMode: 'kinematic',
+  positioningMode: 'single',   // prcopt_default.mode (mrtk_opt.c)
   correction: 'none',
   frequency: 'l1+l2',
   signalMode: 'frequency',

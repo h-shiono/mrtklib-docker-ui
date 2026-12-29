@@ -599,7 +599,6 @@
     }
   },
   "not_written": [
-    "positioning.positioning_mode",
     "positioning.frequency",
     "positioning.signal_mode",
     "positioning.clas.grid_selection_radius",
