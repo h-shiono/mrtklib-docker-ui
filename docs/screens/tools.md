@@ -15,8 +15,9 @@ A conversion keeps running, with its log, while another tool is open.
 
 `mrtk convert` (MRTKLIB's convbin) writes RINEX from receiver logs.
 
-- Every convbin input format: u-blox, Septentrio SBF, NovAtel, BINEX, Trimble
-  RT17, RTCM 2 / 3, and RINEX itself (to re-process it).
+- Every convbin input format: u-blox, Septentrio SBF, Quectel QGC
+  (LG290P), NovAtel, BINEX, Trimble RT17, RTCM 2 / 3, and RINEX itself (to
+  re-process it).
 - Collapsible option groups: Time Range, Signal Options, RINEX Header, Debug.
 - A preview of the command before it runs.
 - A preview of the RINEX file afterwards: the header and the first epochs.

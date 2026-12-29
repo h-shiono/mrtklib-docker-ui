@@ -137,10 +137,20 @@ def test_rt_drops_the_console_password():
 
 
 def test_unparseable_generator_output_is_left_alone():
-    """The generator does not escape strings; extras must not turn that
-    into a server error (mrtk reports the bad TOML, as before)."""
+    """Not expected since the generator escapes its strings (#263), but extras
+    must not turn it into a server error: mrtk reports the bad TOML."""
+    bad = '[files]\ntrace = "bad"quote"\n'
+    assert toml_extras.apply(bad, {"future": {"k": 1}}) == bad
+
+
+def test_extras_are_added_next_to_a_quoted_value():
     cfg = MrtkPostConfig(extra_toml={"future": {"k": 1}})
-    cfg.files.trace = 'bad"quote'
-    text = svc.generate_conf_file(cfg)
-    cfg.extra_toml = {}
-    assert text == svc.generate_conf_file(cfg)
+    cfg.files.trace = 'a"quote'
+    t = tomllib.loads(svc.generate_conf_file(cfg))
+    assert t["files"]["trace"] == 'a"quote' and t["future"] == {"k": 1}
+
+
+def test_escapes_use_upper_case_hex():
+    """mrtk's TOML parser refuses lower-case hex digits, and with them the file."""
+    text = _gen({"future": {"s": "\x1f\x7f", "k\x1f": 1}})
+    assert '"\\u001F\\u007F"' in text and '"k\\u001F"' in text

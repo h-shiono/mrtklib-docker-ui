@@ -22,6 +22,7 @@ function flat(o: unknown, p = ''): Record<string, string> {
 }
 
 function alternatives(v: unknown): unknown[] {
+  if (v === null) return [1.5, 0]; // an optional number
   if (typeof v === 'boolean') return [!v];
   if (typeof v === 'number') return [v + 3.25, v === 0 ? 1 : 0];
   if (typeof v === 'string') return [`${v}_x`, 'zz'];

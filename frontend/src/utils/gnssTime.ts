@@ -54,7 +54,7 @@ export function gpsToUtc(week: number, tow: number): Date {
   const gpsSeconds = week * SECS_PER_WEEK + tow;
   let utcMs = GPS_EPOCH_MS + (gpsSeconds + 19 - 19) * 1000; // initial guess without leap offset
   // First pass: get leap seconds for this approximate UTC
-  let ls = getLeapSeconds(new Date(utcMs));
+  const ls = getLeapSeconds(new Date(utcMs));
   utcMs = GPS_EPOCH_MS + (gpsSeconds - (ls - 19)) * 1000;
   // Second pass: refine if leap second boundary crossed
   const ls2 = getLeapSeconds(new Date(utcMs));

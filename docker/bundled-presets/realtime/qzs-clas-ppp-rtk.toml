@@ -4,7 +4,9 @@
 [positioning]
 mode                = "ppp-rtk"
 correction          = "qzs-clas"
-signals             = ["G1C", "G2W", "E1C", "E5Q", "E7Q", "J1C", "J5Q", "J2X"]
+# With SBF input only the listed code of a band is kept, and Septentrio
+# receivers send QZSS L2C as 2L (not 2X). Other formats are not filtered.
+signals             = ["G1C", "G2W", "E1C", "E5Q", "E7Q", "J1C", "J5Q", "J2L"]
 solution_type       = "forward"
 elevation_mask      = 15.0
 dynamics            = true
@@ -28,7 +30,6 @@ raim_fde           = true
 iono_compensation  = "meas"
 partial_ar         = true
 shapiro_delay      = true
-exclude_qzs_ref    = true
 no_phase_bias_adj  = false
 gps_frequency      = "l1+l2"
 qzs_frequency      = "l1+l2"
@@ -50,7 +51,7 @@ iono_correction = true
 
 [positioning.clas]
 grid_selection_radius = 1000.0
-receiver_type         = "TRIMBLE NETR9"
+receiver_type         = ""  # a name in isb_table applies the biases of that receiver
 enhanced_spp_seed     = "cn0+tdcp"
 
 [positioning.clas.ambiguities]

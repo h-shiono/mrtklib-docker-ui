@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Stack, Text, Loader } from '@mantine/core';
-import { readFile } from '../../api/files';
+import { FileApiError, readFile } from '../../api/files';
+import { EmptyState } from '../common/EmptyState';
 import { parsePosFile } from './posParser';
 import { PositionViewer, type ViewMode } from './PositionViewer';
 import type { PosEpoch, ReferencePosition } from './types';
@@ -13,6 +14,8 @@ interface ResultViewerProps {
   views: ViewMode[];
   /** The file is CLAS output: read the GGA station id as the L6 source. */
   clasSource?: boolean;
+  /** Shown instead of an error when the file does not exist. */
+  missingText?: string;
 }
 
 const NO_EPOCHS: PosEpoch[] = [];
@@ -22,6 +25,8 @@ interface LoadResult {
   epochs: PosEpoch[];
   headerRefPos: ReferencePosition | null;
   error: string | null;
+  /** The error is that the file does not exist. */
+  missing?: boolean;
   notice: string | null;
   timeSystem: string;
 }
@@ -32,6 +37,7 @@ export function ResultViewer({
   refreshKey = 0,
   views,
   clasSource = false,
+  missingText,
 }: ResultViewerProps) {
   // The last load result, tagged with the file/refresh it belongs to. Values
   // are derived during render (no synchronous setState in the load effect):
@@ -77,6 +83,7 @@ export function ResultViewer({
           epochs: NO_EPOCHS,
           headerRefPos: null,
           error: err instanceof Error ? err.message : 'Failed to load file',
+          missing: err instanceof FileApiError && err.status === 404,
           notice: null,
           timeSystem: 'GPST',
         });
@@ -90,11 +97,7 @@ export function ResultViewer({
   // Placeholder states
   if (!filePath) {
     return (
-      <Stack align="center" justify="center" h={maxHeight} gap="xs">
-        <Text size="sm" c="dimmed" fs="italic" ff="monospace">
-          No result file to display
-        </Text>
-      </Stack>
+      <EmptyState height={maxHeight}>No result file to display</EmptyState>
     );
   }
 
@@ -109,11 +112,7 @@ export function ResultViewer({
 
   if (error && epochs.length === 0) {
     return (
-      <Stack align="center" justify="center" h={maxHeight} gap="xs">
-        <Text size="sm" c="dimmed" fs="italic" ff="monospace">
-          {error}
-        </Text>
-      </Stack>
+      <EmptyState height={maxHeight}>{current?.missing && missingText ? missingText : error}</EmptyState>
     );
   }
 

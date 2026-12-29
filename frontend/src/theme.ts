@@ -46,6 +46,8 @@ export const theme = createTheme({
   defaultRadius: 'md',
   components: {
     Button: { defaultProps: { radius: 'md' } },
+    // Tighter than the theme's corner: at 8px a 16px box reads as a radio button.
+    Checkbox: { defaultProps: { radius: 'sm' } },
     Paper: { defaultProps: { radius: 'md', withBorder: true } },
     Card: { defaultProps: { radius: 'md', withBorder: true } },
     Code: { styles: { root: { fontFamily: "'IBM Plex Mono', monospace" } } },

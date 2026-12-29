@@ -4,7 +4,6 @@ import {
   Stack,
   Group,
   Text,
-  Title,
   Button,
   TextInput,
   NumberInput,
@@ -21,11 +20,11 @@ import {
   IconCheck,
   IconX,
   IconAlertTriangle,
-  IconSatellite,
-  IconKey,
-  IconHistory,
   IconRefresh,
 } from '@tabler/icons-react';
+import { EmptyState } from '../common/EmptyState';
+import { FormRow } from '../common/FormRow';
+import { SectionHeader } from '../common/SectionHeader';
 import { FONT_SIZE, MONO } from '../../utils/typography';
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -467,14 +466,11 @@ export function DataDownloader() {
   // ── Render ─────────────────────────────────────────────────────────
 
   return (
-    <Stack gap="md">
+    <Stack gap="md" style={{ maxWidth: 820 }}>
       {/* ── Credentials ─────────────────────────────────────────── */}
       <Card withBorder p="md">
         <Stack gap="sm">
-          <Group gap="xs">
-            <IconKey size={18} />
-            <Title order={5}>Credentials</Title>
-          </Group>
+          <SectionHeader title="Credentials" />
 
           {credentials === null ? (
             <Group gap="xs">
@@ -499,30 +495,33 @@ export function DataDownloader() {
                 )}
               </Group>
               {!earthdataConfigured && (
-                <Group gap="xs" align="flex-end">
-                  <TextInput
-                    label="Username"
-                    placeholder="Earthdata username"
-                    value={earthdataUser}
-                    onChange={(e) => setEarthdataUser(e.currentTarget.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <TextInput
-                    label="Password"
-                    type="password"
-                    placeholder="Earthdata password"
-                    value={earthdataPass}
-                    onChange={(e) => setEarthdataPass(e.currentTarget.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <Button
-                    size="xs"
-                    onClick={() => handleSaveCredential('earthdata')}
-                    loading={savingCred === 'earthdata'}
-                  >
-                    Save
-                  </Button>
-                </Group>
+                <Stack gap={6}>
+                  <FormRow label="Username">
+                    <TextInput
+                      placeholder="Earthdata username"
+                      value={earthdataUser}
+                      onChange={(e) => setEarthdataUser(e.currentTarget.value)}
+                    />
+                  </FormRow>
+                  <FormRow label="Password">
+                    <TextInput
+                      type="password"
+                      placeholder="Earthdata password"
+                      value={earthdataPass}
+                      onChange={(e) => setEarthdataPass(e.currentTarget.value)}
+                    />
+                  </FormRow>
+                  <Group justify="flex-end">
+                    <Button
+                      size="xs"
+                      variant="light"
+                      onClick={() => handleSaveCredential('earthdata')}
+                      loading={savingCred === 'earthdata'}
+                    >
+                      Save
+                    </Button>
+                  </Group>
+                </Stack>
               )}
 
               {/* GSI CORS */}
@@ -541,30 +540,33 @@ export function DataDownloader() {
                 )}
               </Group>
               {!gsiConfigured && (
-                <Group gap="xs" align="flex-end">
-                  <TextInput
-                    label="Username"
-                    placeholder="GSI username"
-                    value={gsiUser}
-                    onChange={(e) => setGsiUser(e.currentTarget.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <TextInput
-                    label="Password"
-                    type="password"
-                    placeholder="GSI password"
-                    value={gsiPass}
-                    onChange={(e) => setGsiPass(e.currentTarget.value)}
-                    style={{ flex: 1 }}
-                  />
-                  <Button
-                    size="xs"
-                    onClick={() => handleSaveCredential('gsi')}
-                    loading={savingCred === 'gsi'}
-                  >
-                    Save
-                  </Button>
-                </Group>
+                <Stack gap={6}>
+                  <FormRow label="Username">
+                    <TextInput
+                      placeholder="GSI username"
+                      value={gsiUser}
+                      onChange={(e) => setGsiUser(e.currentTarget.value)}
+                    />
+                  </FormRow>
+                  <FormRow label="Password">
+                    <TextInput
+                      type="password"
+                      placeholder="GSI password"
+                      value={gsiPass}
+                      onChange={(e) => setGsiPass(e.currentTarget.value)}
+                    />
+                  </FormRow>
+                  <Group justify="flex-end">
+                    <Button
+                      size="xs"
+                      variant="light"
+                      onClick={() => handleSaveCredential('gsi')}
+                      loading={savingCred === 'gsi'}
+                    >
+                      Save
+                    </Button>
+                  </Group>
+                </Stack>
               )}
             </Stack>
           )}
@@ -574,10 +576,7 @@ export function DataDownloader() {
       {/* ── QZSS L6 Files ──────────────────────────────────────── */}
       <Card withBorder p="md">
         <Stack gap="sm">
-          <Group gap="xs">
-            <IconSatellite size={18} />
-            <Title order={5}>QZSS L6 Files</Title>
-          </Group>
+          <SectionHeader title="QZSS L6 Files" />
 
           <SegmentedControl
             size="sm"
@@ -586,43 +585,50 @@ export function DataDownloader() {
             data={['CLAS', 'MADOCA']}
           />
 
-          <Group gap="sm" grow>
-            <NumberInput
-              label="Year"
-              value={qzssYear}
-              onChange={(v) => setQzssYear(typeof v === 'number' ? v : new Date().getFullYear())}
-              min={2020}
-              max={2099}
-            />
-            <NumberInput
-              label="DoY"
-              value={qzssDoy}
-              onChange={(v) => setQzssDoy(typeof v === 'number' ? v : 1)}
-              min={1}
-              max={366}
-            />
-            <Select
-              label="Session"
-              data={SESSION_OPTIONS}
-              value={qzssSession}
-              onChange={(v) => setQzssSession(v ?? 'a')}
-            />
-            {qzssType === 'MADOCA' && (
-              <Select
-                label="PRN"
-                data={PRN_OPTIONS}
-                value={qzssPrn}
-                onChange={(v) => setQzssPrn(v ?? 'Q01')}
+          <Stack gap={6}>
+            <FormRow label="Year">
+              <NumberInput
+                value={qzssYear}
+                onChange={(v) => setQzssYear(typeof v === 'number' ? v : new Date().getFullYear())}
+                min={2020}
+                max={2099}
               />
+            </FormRow>
+            <FormRow label="DoY">
+              <NumberInput
+                value={qzssDoy}
+                onChange={(v) => setQzssDoy(typeof v === 'number' ? v : 1)}
+                min={1}
+                max={366}
+              />
+            </FormRow>
+            <FormRow label="Session">
+              <Select
+                data={SESSION_OPTIONS}
+                value={qzssSession}
+                allowDeselect={false}
+                onChange={(v) => setQzssSession(v ?? 'a')}
+              />
+            </FormRow>
+            {qzssType === 'MADOCA' && (
+              <FormRow label="PRN">
+                <Select
+                  data={PRN_OPTIONS}
+                  value={qzssPrn}
+                  allowDeselect={false}
+                  onChange={(v) => setQzssPrn(v ?? 'Q01')}
+                />
+              </FormRow>
             )}
-          </Group>
+          </Stack>
 
-          <TextInput
-            label="Destination directory"
-            value={qzssDestDir}
-            onChange={(e) => setQzssDestDir(e.currentTarget.value)}
-            styles={{ input: { fontFamily: MONO } }}
-          />
+          <FormRow label="Destination directory">
+            <TextInput
+              value={qzssDestDir}
+              onChange={(e) => setQzssDestDir(e.currentTarget.value)}
+              styles={{ input: { fontFamily: MONO } }}
+            />
+          </FormRow>
 
           <Group gap="sm" justify="space-between">
             <Text size="xs" c="dimmed">
@@ -643,60 +649,66 @@ export function DataDownloader() {
       {/* ── IGS Products ───────────────────────────────────────── */}
       <Card withBorder p="md">
         <Stack gap="sm">
-          <Group gap="xs" justify="space-between">
-            <Group gap="xs">
-              <IconDownload size={18} />
-              <Title order={5}>IGS Products</Title>
-            </Group>
-            <Button
-              size="xs"
-              variant="light"
-              leftSection={<IconRefresh size={14} />}
-              onClick={handleAtxDownload}
-              loading={atxLoading}
-            >
-              Update igs20.atx
-            </Button>
-          </Group>
-
-          <Group gap="sm" grow>
-            <Select
-              label="Product type"
-              data={PRODUCT_TYPE_OPTIONS}
-              value={igsProductType}
-              onChange={(v) => setIgsProductType(v ?? 'brdc')}
-            />
-            <Select
-              label="Analysis center"
-              data={AC_OPTIONS}
-              value={igsAc}
-              onChange={(v) => setIgsAc(v ?? 'IGS')}
-            />
-          </Group>
-
-          <Group gap="sm" grow>
-            <NumberInput
-              label="Year"
-              value={igsYear}
-              onChange={(v) => setIgsYear(typeof v === 'number' ? v : new Date().getFullYear())}
-              min={1994}
-              max={2099}
-            />
-            <NumberInput
-              label="DoY"
-              value={igsDoy}
-              onChange={(v) => setIgsDoy(typeof v === 'number' ? v : 1)}
-              min={1}
-              max={366}
-            />
-          </Group>
-
-          <TextInput
-            label="Destination directory"
-            value={igsDestDir}
-            onChange={(e) => setIgsDestDir(e.currentTarget.value)}
-            styles={{ input: { fontFamily: MONO } }}
+          <SectionHeader
+            title="IGS Products"
+            help={
+              <Button
+                size="xs"
+                variant="light"
+                leftSection={<IconRefresh size={14} />}
+                onClick={handleAtxDownload}
+                loading={atxLoading}
+              >
+                Update igs20.atx
+              </Button>
+            }
           />
+
+          <Stack gap={6}>
+            <FormRow label="Product type">
+              <Select
+                data={PRODUCT_TYPE_OPTIONS}
+                value={igsProductType}
+                allowDeselect={false}
+                onChange={(v) => setIgsProductType(v ?? 'brdc')}
+              />
+            </FormRow>
+            <FormRow label="Analysis center">
+              <Select
+                data={AC_OPTIONS}
+                value={igsAc}
+                allowDeselect={false}
+                onChange={(v) => setIgsAc(v ?? 'IGS')}
+              />
+            </FormRow>
+          </Stack>
+
+          <Stack gap={6}>
+            <FormRow label="Year">
+              <NumberInput
+                value={igsYear}
+                onChange={(v) => setIgsYear(typeof v === 'number' ? v : new Date().getFullYear())}
+                min={1994}
+                max={2099}
+              />
+            </FormRow>
+            <FormRow label="DoY">
+              <NumberInput
+                value={igsDoy}
+                onChange={(v) => setIgsDoy(typeof v === 'number' ? v : 1)}
+                min={1}
+                max={366}
+              />
+            </FormRow>
+          </Stack>
+
+          <FormRow label="Destination directory">
+            <TextInput
+              value={igsDestDir}
+              onChange={(e) => setIgsDestDir(e.currentTarget.value)}
+              styles={{ input: { fontFamily: MONO } }}
+            />
+          </FormRow>
 
           {!earthdataConfigured && (
             <Alert
@@ -726,41 +738,42 @@ export function DataDownloader() {
       {/* ── GSI CORS ───────────────────────────────────────────── */}
       <Card withBorder p="md">
         <Stack gap="sm">
-          <Group gap="xs">
-            <IconSatellite size={18} />
-            <Title order={5}>GSI CORS</Title>
-          </Group>
+          <SectionHeader title="GSI CORS" />
 
-          <Group gap="sm" grow>
+          <Stack gap={6}>
+            <FormRow label="Station (4 digits)">
+              <TextInput
+                placeholder="e.g. 0200"
+                value={gsiStation}
+                onChange={(e) => setGsiStation(e.currentTarget.value)}
+                maxLength={4}
+              />
+            </FormRow>
+            <FormRow label="Year">
+              <NumberInput
+                value={gsiYear}
+                onChange={(v) => setGsiYear(typeof v === 'number' ? v : new Date().getFullYear())}
+                min={2000}
+                max={2099}
+              />
+            </FormRow>
+            <FormRow label="DoY">
+              <NumberInput
+                value={gsiDoy}
+                onChange={(v) => setGsiDoy(typeof v === 'number' ? v : 1)}
+                min={1}
+                max={366}
+              />
+            </FormRow>
+          </Stack>
+
+          <FormRow label="Destination directory">
             <TextInput
-              label="Station (4 digits)"
-              placeholder="e.g. 0200"
-              value={gsiStation}
-              onChange={(e) => setGsiStation(e.currentTarget.value)}
-              maxLength={4}
+              value={gsiDestDir}
+              onChange={(e) => setGsiDestDir(e.currentTarget.value)}
+              styles={{ input: { fontFamily: MONO } }}
             />
-            <NumberInput
-              label="Year"
-              value={gsiYear}
-              onChange={(v) => setGsiYear(typeof v === 'number' ? v : new Date().getFullYear())}
-              min={2000}
-              max={2099}
-            />
-            <NumberInput
-              label="DoY"
-              value={gsiDoy}
-              onChange={(v) => setGsiDoy(typeof v === 'number' ? v : 1)}
-              min={1}
-              max={366}
-            />
-          </Group>
-
-          <TextInput
-            label="Destination directory"
-            value={gsiDestDir}
-            onChange={(e) => setGsiDestDir(e.currentTarget.value)}
-            styles={{ input: { fontFamily: MONO } }}
-          />
+          </FormRow>
 
           {!gsiConfigured && (
             <Alert
@@ -790,23 +803,22 @@ export function DataDownloader() {
       {/* ── Download History ───────────────────────────────────── */}
       <Card withBorder p="md">
         <Stack gap="sm">
-          <Group gap="xs" justify="space-between">
-            <Group gap="xs">
-              <IconHistory size={18} />
-              <Title order={5}>Download History</Title>
-            </Group>
-            <Button
-              size="xs"
-              variant="subtle"
-              leftSection={<IconRefresh size={14} />}
-              onClick={fetchHistory}
-            >
-              Refresh
-            </Button>
-          </Group>
+          <SectionHeader
+            title="Download History"
+            help={
+              <Button
+                size="xs"
+                variant="subtle"
+                leftSection={<IconRefresh size={14} />}
+                onClick={fetchHistory}
+              >
+                Refresh
+              </Button>
+            }
+          />
 
           {history.length === 0 ? (
-            <Text size="sm" c="dimmed">No downloads yet.</Text>
+            <EmptyState>No downloads yet.</EmptyState>
           ) : (
             <Table
               striped

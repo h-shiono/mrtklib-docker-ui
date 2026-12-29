@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import {
+  Alert,
   Box,
   Stack,
   Text,
@@ -19,6 +20,7 @@ import {
   Notification,
 } from '@mantine/core';
 import {
+  IconAlertTriangle,
   IconFolder,
   IconX,
   IconFile,
@@ -40,16 +42,19 @@ import dayjs from 'dayjs';
 import type {
   MrtkPostConfig,
   CorrectionProvider,
+  EphemerisOption,
   GpsFrequency,
   SnrMaskConfig,
   StationPosition,
 } from '../types/mrtkPostConfig';
-import { validCorrections } from '../types/mrtkPostConfig';
+import { validCorrections, validEphemeris } from '../types/mrtkPostConfig';
+import { changeCorrectionSource, correctionConflict } from '../utils/correctionSource';
 import { SnrMaskModal } from './SnrMaskModal';
 import { SignalSelectModal } from './SignalSelectModal';
 import { FileBrowserModal } from './FileBrowserModal';
 import { OptionLabel, ComboLabel } from './common/OptionLabel';
 import { ConfigNumberInput } from './common/ConfigNumberInput';
+import { OptionalNumberInput } from './common/OptionalNumberInput';
 import { ConfigSelect } from './common/ConfigSelect';
 import { useModeDependentDisable } from '../hooks/useModeDependentDisable';
 import { DOCS_BASE as OPTION_DOCS_BASE } from '../config/optionMeta';
@@ -63,6 +68,7 @@ import { optionName } from '../config/optionMeta';
 import { maskPath } from '../utils/maskPath';
 import { extrasPreviewLines } from '../utils/tomlExtrasPreview';
 import { unownedExtras } from '../utils/tomlImport';
+import { tomlString } from '../utils/tomlString';
 
 // ─── Sub-components ────────────────────────────────────────────────────────
 
@@ -216,6 +222,16 @@ function AppOnlyNote({ app, what }: { app: 'post' | 'run'; what?: string }) {
   );
 }
 
+/** The settings contradict the correction source: mrtk refuses to start (#274). */
+function ConflictNote({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <Alert role="status" color="yellow" variant="light" p="xs" icon={<IconAlertTriangle size={16} />}>
+      <Text style={{ fontSize: FONT_SIZE.label }}>mrtk refuses these settings: {text}</Text>
+    </Alert>
+  );
+}
+
 // ─── Sidebar helper components ─────────────────────────────────────────────
 
 // ─── Category rail row (console redesign Phase 3b re-skin) ───────────────────
@@ -361,7 +377,15 @@ const CORRECTION_OPTIONS: { value: CorrectionProvider; label: string }[] = [
   { value: 'qzs-clas', label: 'CLAS (QZSS L6D)' },
 ];
 
-// Correction-provider validity matrix lives in types/mrtkPostConfig
+const EPHEMERIS_OPTIONS: { value: EphemerisOption; label: string }[] = [
+  { value: 'broadcast', label: 'Broadcast' },
+  { value: 'precise', label: 'Precise' },
+  { value: 'broadcast+sbas', label: 'Broadcast+SBAS' },
+  { value: 'broadcast+ssrapc', label: 'Broadcast+SSR APC' },
+  { value: 'broadcast+ssrcom', label: 'Broadcast+SSR CoM' },
+];
+
+// Correction-provider and ephemeris validity live in types/mrtkPostConfig
 // (validCorrections / CORRECTION_BY_MODE) so import + UI share one source.
 
 // ─── Public interface ──────────────────────────────────────────────────────
@@ -522,6 +546,8 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
   const postOnly = isRealTime;
   const runOnly = !isRealTime;
   const validCorr = validCorrections(config.positioning.positioningMode);
+  const validEphem = validEphemeris(config.positioning.positioningMode, config.positioning.correction);
+  const conflict = correctionConflict(config);
   // Adaptive Filter applies only to PPP-RTK / VRS-RTK.
   const isAdaptiveMode = ['ppp-rtk', 'vrs-rtk'].includes(config.positioning.positioningMode);
   // Relative (differential) positioning modes — those that use a base station.
@@ -842,21 +868,10 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                   <ConfigSelect aria-label={optionName("positioning.mode")}
                     size="xs"
                     value={config.positioning.positioningMode}
-                    onChange={(newMode) => {
-                      // Keep correction valid for the new mode (MRTKLIB rejects invalid combos)
-                      const valid = validCorrections(newMode);
-                      const correction = valid.includes(config.positioning.correction)
-                        ? config.positioning.correction
-                        : valid[0];
-                      handleConfigChange({
-                        ...config,
-                        positioning: {
-                          ...config.positioning,
-                          positioningMode: newMode,
-                          correction,
-                        },
-                      });
-                    }}
+                    onChange={(newMode) =>
+                      // Keeps correction and ephemeris valid (MRTKLIB rejects invalid combos)
+                      handleConfigChange(changeCorrectionSource(config, { positioningMode: newMode }))
+                    }
                     data={[
                       { value: 'single', label: 'Single' },
                       { value: 'dgps', label: 'DGPS/DGNSS' },
@@ -878,17 +893,13 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                   <ConfigSelect aria-label={optionName("positioning.correction")}
                     size="xs"
                     value={config.positioning.correction}
-                    onChange={(value) =>
-                      handleConfigChange({
-                        ...config,
-                        positioning: { ...config.positioning, correction: value },
-                      })
-                    }
+                    onChange={(value) => handleConfigChange(changeCorrectionSource(config, { correction: value }))}
                     data={CORRECTION_OPTIONS.filter((o) => validCorr.includes(o.value))}
                     disabled={validCorr.length <= 1}
                     style={{ flex: 1 }}
                   />
                 </Group>
+                <ConflictNote text={conflict} />
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <OptionLabel metaKey="positioning.solution_type" style={OPT_LABEL_STYLE} />
                   <ConfigSelect aria-label={optionName("positioning.solution_type")}
@@ -1090,13 +1101,8 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                         },
                       })
                     }
-                    data={[
-                      { value: 'broadcast', label: 'Broadcast' },
-                      { value: 'precise', label: 'Precise' },
-                      { value: 'broadcast+sbas', label: 'Broadcast+SBAS' },
-                      { value: 'broadcast+ssrapc', label: 'Broadcast+SSR APC' },
-                      { value: 'broadcast+ssrcom', label: 'Broadcast+SSR CoM' },
-                    ]}
+                    data={EPHEMERIS_OPTIONS.filter((o) => validEphem.includes(o.value))}
+                    disabled={validEphem.length <= 1}
                     style={{ flex: 1 }}
                   />
                 </Group>
@@ -1242,9 +1248,6 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     styles={{ label: { fontSize: FONT_SIZE.label } }} />
                   <Switch size="xs" label="Shapiro" checked={config.positioning.corrections.shapiroDelay} disabled={!isPPP}
                     onChange={(e) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, shapiroDelay: e.currentTarget.checked } } })}
-                    styles={{ label: { fontSize: FONT_SIZE.label } }} />
-                  <Switch size="xs" label="Excl QZS Ref" checked={config.positioning.corrections.excludeQzsRef}
-                    onChange={(e) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, excludeQzsRef: e.currentTarget.checked } } })}
                     styles={{ label: { fontSize: FONT_SIZE.label } }} />
                   <Switch size="xs" label="No Phase Bias Adj" checked={config.positioning.corrections.noPhaseBiasAdj}
                     onChange={(e) => handleConfigChange({ ...config, positioning: { ...config.positioning, corrections: { ...config.positioning.corrections, noPhaseBiasAdj: e.currentTarget.checked } } })}
@@ -1587,6 +1590,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     style={{ flex: 1 }}
                   />
                 </Group>
+                <ConflictNote text={conflict} />
                 {/* Per-system AR — GPS / GLO / BDS / QZS on one row */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <ComboLabel label="AR GPS/GLO/BDS/QZS" style={OPT_LABEL_STYLE}
@@ -1618,7 +1622,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                 {/* PPP-AR constellations ([ambiguity_resolution].systems bitmask) */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <OptionLabel metaKey="ar.systems" style={OPT_LABEL_STYLE} />
-                  <Group wrap="nowrap" align="center" gap="sm" style={{ flex: 1, minWidth: 0 }}>
+                  <Group align="center" gap="xs" style={{ flex: 1, minWidth: 0 }}>
                     {AR_SYSTEM_BITS.map(({ label, bit }) => (
                       <Checkbox
                         key={bit}
@@ -1808,6 +1812,14 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                     style={{ flex: 1 }}
                   />
                 </Group>
+                <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
+                  <OptionLabel metaKey="slip.doppler" style={OPT_LABEL_STYLE} />
+                  <ConfigNumberInput aria-label={optionName("slip.doppler")}
+                    value={config.slipDetection.doppler}
+                    onChange={(doppler) => handleConfigChange({ ...config, slipDetection: { ...config.slipDetection, doppler } })}
+                    disabled={modeDisabled('slip.doppler')}
+                    min={0} decimalScale={3} hideControls style={{ flex: 1 }} />
+                </Group>
               </Stack>
 
               {/* Partial AR */}
@@ -1948,6 +1960,15 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                       onChange={(v) => handleConfigChange({...config, kalmanFilter: {...config.kalmanFilter, measurementError: {...config.kalmanFilter.measurementError, uraRatio: v}}})}
                       min={0} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                   </Group>
+                </Group>
+                {/* Semi-codeless code factor (#248): uncombined PPP only */}
+                <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
+                  <OptionLabel metaKey="kf.meas.semicodeless_code_factor" style={OPT_LABEL_STYLE} />
+                  <ConfigNumberInput aria-label={optionName('kf.meas.semicodeless_code_factor')}
+                    value={config.kalmanFilter.measurementError.semicodelessCodeFactor}
+                    onChange={(semicodelessCodeFactor) => handleConfigChange({ ...config, kalmanFilter: { ...config.kalmanFilter, measurementError: { ...config.kalmanFilter.measurementError, semicodelessCodeFactor } } })}
+                    disabled={modeDisabled('kf.meas.semicodeless_code_factor') || config.positioning.atmosphere.ionosphere === 'dual-freq'}
+                    min={0} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                 </Group>
                 {/* SNR Max / Error (v0.7.6) */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
@@ -2130,6 +2151,16 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                       onChange={(v) => handleConfigChange({...config, rejection: {...config.rejection, l1L2Residual: v}})}
                       disabled={modeDisabled('rejection.l1_l2_residual')} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                   </Group>
+                </Group>
+                {/* Code Innovation Threshold: empty is not 0 (#248) */}
+                <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
+                  <OptionLabel metaKey="rejection.code_innovation" style={OPT_LABEL_STYLE} />
+                  <OptionalNumberInput aria-label={optionName('rejection.code_innovation')}
+                    placeholder="Same as Innovation Threshold"
+                    value={config.rejection.codeInnovation}
+                    onChange={(codeInnovation) => handleConfigChange({ ...config, rejection: { ...config.rejection, codeInnovation } })}
+                    disabled={modeDisabled('rejection.code_innovation')}
+                    min={0} decimalScale={4} hideControls style={{ flex: 1, minWidth: 0 }} />
                 </Group>
                 {/* Dispersive + Non-Dispersive Residual */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
@@ -3132,7 +3163,7 @@ export function TomlDrawer({ config, opened, onClose, streams }: { config: MrtkP
     config.positioning.positioningMode === 'vrs-rtk';
 
   const tomlPreview = useMemo(() => {
-    const _s = (v: string) => `"${v}"`;
+    const _s = tomlString;
     const _b = (v: boolean) => v ? 'true' : 'false';
     const _f = (v: number) => v !== 0 && Math.abs(v) < 0.001 ? v.toExponential(2) : String(v);
     const p = config.positioning;
@@ -3237,10 +3268,12 @@ export function TomlDrawer({ config, opened, onClose, streams }: { config: MrtkP
     L.push('');
     L.push('[rejection]');
     L.push(`innovation = ${config.rejection.innovation}`);
+    if (config.rejection.codeInnovation !== null) L.push(`code_innovation = ${config.rejection.codeInnovation}`);
     L.push(`gdop       = ${config.rejection.gdop}`);
     L.push('');
     L.push('[slip_detection]');
     L.push(`threshold = ${config.slipDetection.threshold}`);
+    if (config.slipDetection.doppler) L.push(`doppler   = ${config.slipDetection.doppler}`);
     L.push('');
     L.push('[kalman_filter]');
     L.push(`iterations    = ${kf.iterations}`);
@@ -3250,6 +3283,7 @@ export function TomlDrawer({ config, opened, onClose, streams }: { config: MrtkP
     L.push(`code_phase_ratio_L2 = ${kf.measurementError.codePhaseRatioL2}`);
     L.push(`phase               = ${kf.measurementError.phase}`);
     L.push(`doppler             = ${kf.measurementError.doppler}`);
+    if (kf.measurementError.semicodelessCodeFactor !== 1) L.push(`semicodeless_code_factor = ${kf.measurementError.semicodelessCodeFactor}`);
     L.push('');
     L.push('[kalman_filter.process_noise]');
     L.push(`bias            = ${_f(kf.processNoise.bias)}`);

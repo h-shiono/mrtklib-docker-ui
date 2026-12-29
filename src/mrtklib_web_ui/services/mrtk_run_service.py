@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from mrtklib_web_ui.paths import WORKSPACE_ROOT
 from mrtklib_web_ui.services.mask_credentials import mask_log_line, mask_stream_arg
+from mrtklib_web_ui.services.private_toml import toml_string
 from mrtklib_web_ui.services.stream_lines import iter_lines
 from mrtklib_web_ui.services.trace_tail import TraceTailer
 
@@ -28,6 +29,12 @@ logger = logging.getLogger(__name__)
 # (rtkrcv.nav, reused on the next start) relative to it, so keep it
 # in /workspace where the user can reach them.
 RUN_WORKDIR = WORKSPACE_ROOT / "rtlog" / "rtkrcv"
+
+# `mrtk run -s` prints what resolve_correction() (mrtk_opt.c) refuses, such as
+# "error: invalid satellite_ephemeris=brdc for correction=igs, ..." or
+# "error: correction=southpan-pvs supports float PPP only ...", and stays
+# alive with its server stopped.
+CONFIG_REFUSED = re.compile(r"error: (invalid \w+=|correction=)")
 TRACE_POLL_INTERVAL = 0.5
 
 # ── Status parsing ───────────────────────────────────────────────────────────
@@ -579,6 +586,8 @@ class MrtkRunService:
         self._status_callback: Optional[callable] = None
         self._log_callback: Optional[callable] = None
         self._stream_tracker = InputStreamTracker()
+        #: mrtk refused the configuration: it is open, but processes nothing
+        self.config_refused = False
 
     @property
     def is_running(self) -> bool:
@@ -602,8 +611,7 @@ class MrtkRunService:
 
         lines = [lines_str]
 
-        def _s(v: str) -> str:
-            return f'"{v}"'
+        _s = toml_string
 
         def _stream_section(section: str, s: StreamConfigModel):
             lines.append(f"[{section}]")
@@ -746,6 +754,7 @@ class MrtkRunService:
         # Snapshot existing traces before launch so an earlier run's file
         # is never mistaken for this run's.
         tailer = TraceTailer(workdir or Path.cwd()) if trace_arg else None
+        self.config_refused = False
         self._process = await asyncio.create_subprocess_exec(
             *cmd,
             stdin=asyncio.subprocess.DEVNULL,
@@ -1078,6 +1087,17 @@ class MrtkRunService:
                 text = line.strip()
                 if text and self._log_callback:
                     await self._log_callback(f"[STDERR] {text}")
+                    if "defaults used" in text:
+                        await self._log_callback(
+                            "[ERROR] mrtk could not read the generated config and runs with its "
+                            "defaults: none of the settings apply, streams included."
+                        )
+                    elif CONFIG_REFUSED.match(text):
+                        self.config_refused = True
+                        await self._log_callback(
+                            "[ERROR] mrtk refused the configuration (see the line above) and does not "
+                            "process anything. Stop it, change the setting and start again."
+                        )
         except asyncio.CancelledError:
             pass
         except Exception as e:

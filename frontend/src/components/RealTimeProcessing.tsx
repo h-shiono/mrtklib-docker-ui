@@ -3,7 +3,6 @@ import { useLocalStorage, useDisclosure, useElementSize } from '@mantine/hooks';
 import {
   Card,
   Stack,
-  Select,
   Text,
   Title,
   Group,
@@ -30,7 +29,7 @@ import {
 } from '@tabler/icons-react';
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
 import { DEFAULT_MRTK_POST_CONFIG } from '../types/mrtkPostConfig';
-import { deserializeWithDefaults } from '../utils/withDefaults';
+import { deserializeFormState } from '../utils/formState';
 import type {
   StreamsConfig,
   StreamConfig,
@@ -66,11 +65,14 @@ import { SectionHeader } from './common/SectionHeader';
 import { WorkspaceTabBar } from './common/WorkspaceTabBar';
 import { PRIMARY_MIN_WIDTH } from '../utils/formLayout';
 import { LogView } from './common/LogView';
+import { emptyOutputText, TRACE_OFF_TEXT } from '../utils/emptyText';
 import { useUnseenErrors } from '../hooks/useUnseenErrors';
 import { useReportLive } from '../hooks/useReportLive';
 import { useConfigLock } from '../hooks/useConfigLock';
 import { FailureCause } from './common/FailureCause';
 import { lastErrorLine } from '../utils/logSeverity';
+import { apiErrorMessage } from '../utils/apiError';
+import { ConfigSelect } from './common/ConfigSelect';
 
 /** A live position kept for the Chart tab. */
 interface PositionPoint {
@@ -103,6 +105,8 @@ const INPUT_FORMATS: { value: StreamFormat; label: string }[] = [
   { value: 'rtcm3', label: 'RTCM3' },
   { value: 'ubx', label: 'u-blox' },
   { value: 'sbf', label: 'Septentrio SBF' },
+  { value: 'qgc', label: 'Quectel QGC (LG290P)' },
+  { value: 'dgs', label: 'DATAGNSS DGS (L6)' },
   { value: 'binex', label: 'BINEX' },
   { value: 'rinex', label: 'RINEX' },
   { value: 'clas', label: 'CLAS L6' },
@@ -139,8 +143,8 @@ function StreamEditor({
     <Stack gap={6}>
       <Text size="xs" fw={600} mb={2}>{label}</Text>
       <FormRow label="Type">
-        <Select size="xs" value={stream.type}
-          onChange={(v) => onChange({ ...stream, type: v as StreamType })}
+        <ConfigSelect value={stream.type}
+          onChange={(type) => onChange({ ...stream, type })}
           data={STREAM_TYPES} style={{ flex: 1 }} />
       </FormRow>
       <FormRow label="Path">
@@ -158,8 +162,8 @@ function StreamEditor({
           styles={{ input: { fontFamily: MONO } }} />
       </FormRow>
       <FormRow label="Format">
-        <Select size="xs" value={stream.format}
-          onChange={(v) => onChange({ ...stream, format: v as StreamFormat })}
+        <ConfigSelect value={stream.format}
+          onChange={(format) => onChange({ ...stream, format })}
           data={formats} disabled={isOff} style={{ flex: 1 }} />
       </FormRow>
       {showNmea && !isOff && (
@@ -199,7 +203,7 @@ const RAW_LOG_PREFIX: Record<RawLogInput, string> = {
 
 const RAW_LOG_EXT: Record<StreamFormat, string> = {
   rtcm3: 'rtcm3', ubx: 'ubx', sbf: 'sbf', binex: 'bnx', rinex: 'obs',
-  clas: 'l6', l6e: 'l6', nmea: 'nmea', '': 'raw',
+  qgc: 'qgc', dgs: 'dgs', clas: 'l6', l6e: 'l6', nmea: 'nmea', '': 'raw',
 };
 
 // Hourly files: %Y=year, %n=DOY, %H=hour code (a-x). Keywords are expanded
@@ -314,7 +318,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
     key: 'mrtklib-web-ui-mrtk-run-config-v3',
     defaultValue: DEFAULT_MRTK_POST_CONFIG,
     // A config saved by an older UI lacks newer fields: fill them from the defaults.
-    deserialize: deserializeWithDefaults(DEFAULT_MRTK_POST_CONFIG),
+    deserialize: deserializeFormState,
   });
 
   const [streams, setStreams] = useLocalStorage<StreamsConfig>({
@@ -426,7 +430,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Import failed' }));
-        throw new Error(err.detail || 'Import failed');
+        throw new Error(apiErrorMessage(err, 'Import failed'));
       }
       const { config: parsed } = await res.json();
       const mapped = tomlToConfig(parsed);
@@ -922,7 +926,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                         epochs={positionEpochs}
                         dataKey={`rt:${sessionKey}`}
                         maxHeight={panelHeight}
-                        emptyText={isRunning ? 'Waiting for positions…' : 'No position data'}
+                        emptyText={emptyOutputText(isRunning)}
                         views={positionViews}
                       />
                     </div>
@@ -946,7 +950,6 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                   height={panelHeight}
                   active={monitorTab === 'solution'}
                   running={isRunning}
-                  emptyText="No solution data yet."
                 />
               </Tabs.Panel>
 
@@ -989,11 +992,11 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                     )}
                   emptyText={
                     traceFile
-                      ? 'Waiting for trace output...'
+                      ? 'Waiting for trace output…'
                       : config.output.debugTrace === 'off'
-                        ? 'Trace output is disabled. Set Debug Trace level > 0 in the Output section.'
+                        ? TRACE_OFF_TEXT
                         : isRunning
-                          ? 'Waiting for the trace file...'
+                          ? 'Waiting for the trace file…'
                           : 'Trace output will appear here while running.'
                   }
                 />

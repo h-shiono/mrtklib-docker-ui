@@ -1,6 +1,7 @@
 /**
  * API client for file browser endpoints
  */
+import { apiErrorMessage } from '../utils/apiError';
 
 const API_BASE = '/api/files';
 
@@ -16,10 +17,19 @@ export interface DirectoryListing {
   items: FileInfo[];
 }
 
+/** A refused request, with its HTTP status. */
+export class FileApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(error.detail || 'API request failed');
+    throw new FileApiError(apiErrorMessage(error, 'API request failed'), response.status);
   }
   return response.json();
 }

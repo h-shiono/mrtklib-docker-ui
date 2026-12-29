@@ -41,6 +41,7 @@ import { FONT_SIZE, MONO } from '../utils/typography';
 import { FormRow } from './common/FormRow';
 import { FORM_LABEL_GAP, FORM_LABEL_WIDTH, FORM_ROW_HEIGHT } from '../utils/formLayout';
 import { SectionHeader } from './common/SectionHeader';
+import { EmptyState } from './common/EmptyState';
 import { LogView } from './common/LogView';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -172,6 +173,7 @@ const RECEIVER_FORMATS = [
   { value: 'rtcm3', label: 'RTCM 3' },
   { value: 'ubx', label: 'u-blox' },
   { value: 'sbf', label: 'Septentrio SBF' },
+  { value: 'qgc', label: 'Quectel QGC (LG290P)' },
   { value: 'nov', label: 'NovAtel' },
   { value: 'oem3', label: 'NovAtel OEM3' },
   { value: 'binex', label: 'BINEX' },
@@ -706,7 +708,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
         >
           <Group gap="xs">
             <Title order={5}>{tool === 'hatanaka' ? 'Hatanaka Compression' : 'RINEX Converter'}</Title>
-            <Text size="xs" c="dimmed">{tool === 'hatanaka' ? 'rnx2crx / crx2rnx' : 'convbin'}</Text>
+            <Text size="xs" c="dimmed">{tool === 'hatanaka' ? 'rnx2crx / crx2rnx' : 'mrtk convert'}</Text>
           </Group>
           <Group gap="xs">
             <StatusBadge tone={processTone(status)}>{statusLabel}</StatusBadge>
@@ -854,6 +856,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                   value={form.receiverFormat}
                   onChange={v => setForm(prev => ({ ...prev, receiverFormat: v || '' }))}
                   data={RECEIVER_FORMATS}
+                  allowDeselect={false}
                 />
               </FormRow>
               <FormRow label="Receiver Options">
@@ -901,6 +904,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                   value={form.rinexVersion}
                   onChange={v => setForm(prev => ({ ...prev, rinexVersion: v || '3.04' }))}
                   data={RINEX_VERSIONS}
+                  allowDeselect={false}
                 />
               </FormRow>
               <FormRow label="Output Directory">
@@ -1142,6 +1146,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                     value={form.traceLevel}
                     onChange={v => setForm(prev => ({ ...prev, traceLevel: v || '0' }))}
                     data={TRACE_LEVELS}
+                  allowDeselect={false}
                   />
                 </FormRow>
               </CollapsibleSection>
@@ -1177,7 +1182,8 @@ export function ConversionPanel({ tool, onBusyChange }: {
                   Console
                 </UnstyledButton>
                 <UnstyledButton
-                  onClick={() => { if (previewEnabled) setRightTab('preview'); }}
+                  onClick={() => setRightTab('preview')}
+                  disabled={!previewEnabled}
                   style={{
                     padding: '2px 10px',
                     fontSize: FONT_SIZE.body,
@@ -1312,9 +1318,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                     )}
                   </>
                 ) : (
-                  <Stack align="center" justify="center" style={{ flex: 1 }}>
-                    <Text size="xs" c="dimmed" fs="italic">No preview available</Text>
-                  </Stack>
+                  <EmptyState style={{ flex: 1 }}>No preview available</EmptyState>
                 )}
               </Box>
             )}

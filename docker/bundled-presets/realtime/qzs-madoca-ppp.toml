@@ -29,7 +29,6 @@ raim_fde           = false
 iono_compensation  = "off"
 partial_ar         = false
 shapiro_delay      = false
-exclude_qzs_ref    = false
 no_phase_bias_adj  = false
 gps_frequency      = "l1+l2"
 qzs_frequency      = "l1+l2"
@@ -51,6 +50,7 @@ iono_correction = true
 
 [ambiguity_resolution]
 mode       = "continuous"
+systems    = 57  # PPP-AR: 1 GPS + 8 Galileo + 16 QZSS + 32 BeiDou; left out, GPS only
 gps_ar     = true
 glonass_ar = true
 bds_ar     = true
@@ -59,7 +59,7 @@ qzs_ar     = true
 [ambiguity_resolution.thresholds]
 ratio          = 1.5
 ratio1         = 1.5
-alpha          = "0.1%"
+alpha          = "5%"
 elevation_mask = 15.0
 hold_elevation = 0.0
 
@@ -90,6 +90,7 @@ iterations    = 1
 code_phase_ratio_L1 = 300.0
 code_phase_ratio_L2 = 300.0
 code_phase_ratio_L5 = 100.0
+ura_ratio           = 0.1
 phase               = 0.003
 phase_elevation     = 0.003
 phase_baseline      = 0.0

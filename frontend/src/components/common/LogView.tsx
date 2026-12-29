@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ActionIcon, Box, Checkbox, Group, ScrollArea, Text, TextInput, Tooltip } from '@mantine/core';
 import { IconChevronDown, IconChevronUp, IconCopy, IconSearch, IconX } from '@tabler/icons-react';
 import { useFollowScroll } from '../../hooks/useFollowScroll';
+import { emptyOutputText } from '../../utils/emptyText';
 import { logSeverity } from '../../utils/logSeverity';
 import { maskLogLine } from '../../utils/maskPath';
 import { STATUS_COLOR } from '../../utils/status';
@@ -223,7 +224,7 @@ export function LogView({
   if (lines.length === 0) {
     body = (
       <Text c="dimmed" style={textStyle}>
-        {emptyText ?? (running ? 'Waiting for output…' : `No output yet. Press ${startLabel}.`)}
+        {emptyText ?? emptyOutputText(running, startLabel)}
       </Text>
     );
   } else if (!perLine) {

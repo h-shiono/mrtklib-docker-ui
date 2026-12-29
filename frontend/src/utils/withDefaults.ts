@@ -21,18 +21,3 @@ export function withDefaults<T>(defaults: T, stored: unknown): T {
   }
   return out as T;
 }
-
-/**
- * `deserialize` for Mantine `useLocalStorage`: JSON-parse the stored string
- * and fill in missing fields from `defaults`. Unreadable data gives `defaults`.
- */
-export function deserializeWithDefaults<T>(defaults: T) {
-  return (value: string | undefined): T => {
-    if (value === undefined) return defaults;
-    try {
-      return withDefaults(defaults, JSON.parse(value));
-    } catch {
-      return defaults;
-    }
-  };
-}

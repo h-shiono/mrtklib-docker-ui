@@ -7,7 +7,8 @@ import {
   Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend, Area, ComposedChart,
 } from 'recharts';
-import { Text, useMantineColorScheme } from '@mantine/core';
+import { useMantineColorScheme } from '@mantine/core';
+import { EmptyState } from './common/EmptyState';
 import { FONT_SIZE } from '../utils/typography';
 
 export interface TimeSeriesPoint {
@@ -39,9 +40,7 @@ export function TimeSeriesChart({ points, maxPoints = 300 }: TimeSeriesChartProp
 
   if (data.length === 0) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: 120 }}>
-        <Text size="sm" c="dimmed">No data yet</Text>
-      </div>
+      <EmptyState>No data yet</EmptyState>
     );
   }
 

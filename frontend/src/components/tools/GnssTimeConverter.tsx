@@ -2,12 +2,9 @@ import { useState, useCallback } from 'react';
 import {
   Card,
   Stack,
-  Group,
   NumberInput,
   Text,
-  Title,
   Button,
-  Badge,
   Code,
 } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
@@ -24,7 +21,9 @@ import {
   getLeapSeconds,
   maxDoy,
 } from '../../utils/gnssTime';
-import { FONT_SIZE } from '../../utils/typography';
+import { FormRow } from '../common/FormRow';
+import { SectionHeader } from '../common/SectionHeader';
+import { FONT_SIZE, MONO } from '../../utils/typography';
 
 // DateTimePicker uses local time internally.
 // We treat displayed values as GPS Time wall clock values.
@@ -103,28 +102,32 @@ export function GnssTimeConverter() {
         {/* Calendar (GPS Time) */}
         <Card withBorder p="sm">
           <Stack gap="xs">
-            <Group justify="space-between">
-              <Title order={6} size="sm">Calendar (GPST)</Title>
-              <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={handleNow}>
-                Now
-              </Button>
-            </Group>
-            <DateTimePicker
-              valueFormat="YYYY/MM/DD HH:mm:ss"
-              placeholder="Select date and time (GPST)"
-              clearable
-              leftSection={<IconCalendar size={16} />}
-              value={valid ? gpsTimeToLocal(valid) : null}
-              onChange={(val) => {
-                if (!val) { setGpsTime(null); return; }
-                const local = typeof val === 'string' ? dayjs(val, 'YYYY/MM/DD HH:mm:ss').toDate() : val;
-                if (local && !isNaN(local.getTime())) {
-                  setGpsTime(localToGpsTime(local));
-                } else {
-                  setGpsTime(null);
-                }
-              }}
+            <SectionHeader
+              title="Calendar (GPST)"
+              help={
+                <Button size="xs" variant="light" leftSection={<IconRefresh size={14} />} onClick={handleNow}>
+                  Now
+                </Button>
+              }
             />
+            <FormRow label="Date and time">
+              <DateTimePicker
+                valueFormat="YYYY/MM/DD HH:mm:ss"
+                placeholder="Select date and time (GPST)"
+                clearable
+                leftSection={<IconCalendar size={16} />}
+                value={valid ? gpsTimeToLocal(valid) : null}
+                onChange={(val) => {
+                  if (!val) { setGpsTime(null); return; }
+                  const local = typeof val === 'string' ? dayjs(val, 'YYYY/MM/DD HH:mm:ss').toDate() : val;
+                  if (local && !isNaN(local.getTime())) {
+                    setGpsTime(localToGpsTime(local));
+                  } else {
+                    setGpsTime(null);
+                  }
+                }}
+              />
+            </FormRow>
             <Text size="xs" c="dimmed">All values in GPS Time (GPST = UTC + {leapSec - 19} s)</Text>
           </Stack>
         </Card>
@@ -132,70 +135,74 @@ export function GnssTimeConverter() {
         {/* GPS Week / ToW */}
         <Card withBorder p="sm">
           <Stack gap="xs">
-            <Title order={6} size="sm">GPS Week / ToW</Title>
-            <Group grow gap="xs">
-              <NumberInput
-                label="GPS Week"
-                leftSection={<IconClock size={14} />}
-                value={wt?.week ?? ''}
-                onChange={handleGpsWeekChange}
-                min={0}
-                error={gpsWeekErr ? 'Invalid week' : undefined}
-                hideControls
-              />
-              <NumberInput
-                label="Time of Week (s)"
-                value={wt ? Math.round(wt.tow * 1000) / 1000 : ''}
-                onChange={handleGpsTowChange}
-                min={0}
-                max={604799.999}
-                decimalScale={3}
-                error={gpsTowErr ? '0 ≤ ToW < 604800' : undefined}
-                hideControls
-              />
-            </Group>
+            <SectionHeader title="GPS Week / ToW" />
+            <Stack gap={6}>
+              <FormRow label="GPS Week">
+                <NumberInput
+                  leftSection={<IconClock size={14} />}
+                  value={wt?.week ?? ''}
+                  onChange={handleGpsWeekChange}
+                  min={0}
+                  error={gpsWeekErr ? 'Invalid week' : undefined}
+                  hideControls
+                />
+              </FormRow>
+              <FormRow label="Time of Week (s)">
+                <NumberInput
+                  value={wt ? Math.round(wt.tow * 1000) / 1000 : ''}
+                  onChange={handleGpsTowChange}
+                  min={0}
+                  max={604799.999}
+                  decimalScale={3}
+                  error={gpsTowErr ? '0 ≤ ToW < 604800' : undefined}
+                  hideControls
+                />
+              </FormRow>
+            </Stack>
           </Stack>
         </Card>
 
         {/* Day of Year (GPST) */}
         <Card withBorder p="sm">
           <Stack gap="xs">
-            <Title order={6} size="sm">Day of Year (GPST)</Title>
-            <Group grow gap="xs">
-              <NumberInput
-                label="Year"
-                value={doy?.year ?? ''}
-                onChange={handleDoyYearChange}
-                min={1980}
-                max={2100}
-                error={doyYearErr ? '1980–2100' : undefined}
-                hideControls
-              />
-              <NumberInput
-                label="DoY"
-                value={doy?.doy ?? ''}
-                onChange={handleDoyDoyChange}
-                min={1}
-                max={doy ? maxDoy(doy.year) : 366}
-                error={doyDoyErr ? 'Invalid DoY' : undefined}
-                hideControls
-              />
-              <NumberInput
-                label="Hour"
-                value={doy?.hour ?? ''}
-                onChange={handleDoyHourChange}
-                min={0}
-                max={23}
-                error={doyHourErr ? '0–23' : undefined}
-                hideControls
-              />
-              <div>
-                <Text size="xs" fw={500} mb={5}>Session</Text>
-                <Badge size="lg" variant="light" color="gray" fullWidth>
+            <SectionHeader title="Day of Year (GPST)" />
+            <Stack gap={6}>
+              <FormRow label="Year">
+                <NumberInput
+                  value={doy?.year ?? ''}
+                  onChange={handleDoyYearChange}
+                  min={1980}
+                  max={2100}
+                  error={doyYearErr ? '1980–2100' : undefined}
+                  hideControls
+                />
+              </FormRow>
+              <FormRow label="DoY">
+                <NumberInput
+                  value={doy?.doy ?? ''}
+                  onChange={handleDoyDoyChange}
+                  min={1}
+                  max={doy ? maxDoy(doy.year) : 366}
+                  error={doyDoyErr ? 'Invalid DoY' : undefined}
+                  hideControls
+                />
+              </FormRow>
+              <FormRow label="Hour">
+                <NumberInput
+                  value={doy?.hour ?? ''}
+                  onChange={handleDoyHourChange}
+                  min={0}
+                  max={23}
+                  error={doyHourErr ? '0–23' : undefined}
+                  hideControls
+                />
+              </FormRow>
+              <FormRow label="Session">
+                <Text style={{ fontFamily: MONO, fontSize: FONT_SIZE.body }}>
                   {doy ? hourToSession(doy.hour) : '—'}
-                </Badge>
-              </div>
-            </Group>
+                </Text>
+              </FormRow>
+            </Stack>
           </Stack>
         </Card>
       </Stack>
@@ -204,7 +211,7 @@ export function GnssTimeConverter() {
       <Stack gap="md" style={{ minWidth: 0 }}>
         <Card withBorder p="sm">
           <Stack gap="xs">
-            <Title order={6} size="sm">Reference</Title>
+            <SectionHeader title="Reference" />
             <div>
               <Text size="xs" c="dimmed">GPST − UTC (Leap Seconds)</Text>
               <Text size="md" fw={500}>{leapSec - 19} s</Text>
@@ -215,7 +222,7 @@ export function GnssTimeConverter() {
 
         <Card withBorder p="sm">
           <Stack gap="xs">
-            <Title order={6} size="sm">Formatted Outputs</Title>
+            <SectionHeader title="Formatted Outputs" />
             <div>
               <Text size="xs" c="dimmed" mb={2}>GPS Time String</Text>
               <Code block style={{ fontSize: FONT_SIZE.body }}>

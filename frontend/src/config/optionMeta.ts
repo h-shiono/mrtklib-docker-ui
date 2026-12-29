@@ -47,8 +47,7 @@ const OPTION_META_DEF = {
     label: 'Correction',
     description:
       'SSR/PPP correction provider. PPP: igs, igs-rts, qzs-madoca, gal-has, ' +
-      'bds-b2b, southpan-pvs. igs-rts, gal-has and bds-b2b need Satellite ' +
-      'Ephemeris = brdc+ssrapc or brdc+ssrcom. ' +
+      'bds-b2b, southpan-pvs. Satellite Ephemeris follows it. ' +
       'bds-b2b (BeiDou PPP-B2b): float PPP, BeiDou-3 only; post needs the .b2b ' +
       'file from mrtk l6extract and a RINEX 4 nav with CNV1 records; real time ' +
       'takes SBF BDSRawB2b + BDSCNav1. ' +
@@ -127,8 +126,9 @@ const OPTION_META_DEF = {
   'positioning.satellite_ephemeris': {
     label: 'Satellite Ephemeris',
     description:
-      'Ephemeris source. Use brdc+ssrapc or brdc+ssrcom for PPP/PPP-RTK ' +
-      '(SSR orbit/clock corrections via L6E).',
+      'Orbit and clock source. It must match the correction source: ' +
+      'Precise for IGS products, Broadcast+SSR APC for the PPP and PPP-RTK services ' +
+      '(IGS-RTS and MADOCA also take SSR CoM), Broadcast or Precise for VRS-RTK.',
     docsAnchor: '#positioning',
   },
 
@@ -256,8 +256,8 @@ const OPTION_META_DEF = {
   'ar.thresholds.alpha': {
     label: 'AR Significance Level',
     description:
-      'ILS (Integer Least Squares) success rate significance level. ' +
-      'Lower percentage = stricter fix criterion.',
+      'Significance level of the ratio test. ' +
+      'A lower level needs a higher ratio to fix.',
     docsAnchor: '#ambiguity-resolution-thresholds',
     modes: modes(MODE_SETS.PPP_RTK, MODE_SETS.VRS),
   },
@@ -350,6 +350,14 @@ const OPTION_META_DEF = {
     docsAnchor: '#rejection-criteria',
     modes: modes(MODE_SETS.RTK, MODE_SETS.PPP),
   },
+  'rejection.code_innovation': {
+    label: 'Code Innov Thr (m)',
+    description:
+      'Innovation threshold for the pseudorange alone. Empty: same as Innovation ' +
+      'Threshold. 0: no pseudorange test.',
+    docsAnchor: '#rejection-criteria',
+    modes: modes(MODE_SETS.DGPS, MODE_SETS.RTK),
+  },
   'rejection.l1_l2_residual': {
     label: 'L1/L2 Residual (sigma)',
     docsAnchor: '#rejection-criteria',
@@ -375,14 +383,14 @@ const OPTION_META_DEF = {
 
   // ── [slip_detection] ─────────────────────────────────────────
   'slip.threshold': {
-    label: 'Slip Threshold — LG (m)',
+    label: 'Slip LG (m)',
     description:
-      'Geometry-free combination cycle slip detection threshold.',
+      'Geometry-free combination cycle slip detection threshold. 0 = disabled.',
     docsAnchor: '#slip-detection',
     modes: modes(MODE_SETS.RTK, MODE_SETS.PPP, MODE_SETS.PPP_RTK, MODE_SETS.VRS),
   },
   'slip.doppler': {
-    label: 'Slip Threshold — Doppler (cyc/s)',
+    label: 'Slip Doppler (cyc/s)',
     description:
       'Doppler-phase rate cycle slip detection threshold. 0 = disabled.',
     docsAnchor: '#slip-detection',
@@ -422,6 +430,15 @@ const OPTION_META_DEF = {
       'Baseline-length-dependent phase error. Proportional to rover-base distance.',
     docsAnchor: '#kalman-filter-measurement-error',
     modes: modes(MODE_SETS.RTK),
+  },
+  'kf.meas.semicodeless_code_factor': {
+    label: 'Semi-codeless',
+    description:
+      'Multiplies the code error of GPS semi-codeless P(Y) signals (C1W, C2W, ...). ' +
+      '1 = off. Raise it, for example to 1.5, only when C2W is clearly noisier than C1C ' +
+      'in your data. Not used with Iono-Free LC.',
+    docsAnchor: '#kalman-filter-measurement-error',
+    modes: modes(MODE_SETS.PPP),
   },
   'kf.meas.ura_ratio': {
     label: 'URA Ratio',

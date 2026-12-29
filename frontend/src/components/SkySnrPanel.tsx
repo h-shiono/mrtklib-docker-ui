@@ -3,13 +3,12 @@ import {
   Chip,
   Group,
   SegmentedControl,
-  Stack,
-  Text,
 } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import { bandGroupsIn, bandSnr, hasBandSnr, hasSkyPosition, isUsed } from '../utils/satellites';
 import type { Satellite } from '../types/satellite';
 import { Chart, BarController, BarElement, CategoryScale, LinearScale, Tooltip } from 'chart.js';
+import { EmptyState } from './common/EmptyState';
 import { FONT_SIZE, MONO } from '../utils/typography';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
@@ -315,9 +314,7 @@ export function SkySnrPanel({ satellites, updateTime }: SkySnrPanelProps) {
 
   if (satellites.length === 0) {
     return (
-      <Stack align="center" justify="center" style={{ height: '100%', minHeight: 120 }}>
-        <Text size="xs" c="dimmed">No satellite data</Text>
-      </Stack>
+      <EmptyState>No satellite data</EmptyState>
     );
   }
 

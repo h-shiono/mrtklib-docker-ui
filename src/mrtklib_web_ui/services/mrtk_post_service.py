@@ -17,6 +17,7 @@ from mrtklib_web_ui.services.mask_credentials import mask_log_line
 from mrtklib_web_ui.services.input_staging import remove_stage_dir, stage_paths
 from mrtklib_web_ui.services.mrtk_args import epoch_args
 from mrtklib_web_ui.services import toml_extras
+from mrtklib_web_ui.services.private_toml import toml_string
 from mrtklib_web_ui.services.stream_lines import iter_lines
 
 
@@ -33,6 +34,7 @@ BoolOrStr = Annotated[str, BeforeValidator(_bool_to_onoff)]
 # bds3_igso_sats): "C09", "C01-C18". MRTKLIB checks the ids; this only keeps
 # the tokens safe to quote into the TOML.
 _SAT_TOKEN = re.compile(r"^[A-Za-z0-9-]+$")
+_INTEGER = re.compile(r"[+-]?[0-9]+")
 
 
 def _sat_tokens(v: Any) -> list[str]:
@@ -131,7 +133,6 @@ class CorrectionsConfig(BaseModel):
     iono_compensation: str = "off"     # off/ssr/meas
     partial_ar: bool = False
     shapiro_delay: bool = False
-    exclude_qzs_ref: bool = False
     no_phase_bias_adj: bool = False
     gps_frequency: str = "auto"  # MRTKLIB v0.7.19: picked from the signals list
     qzs_frequency: str = "auto"
@@ -145,7 +146,7 @@ class AtmosphereConfig(BaseModel):
 
 
 class PositioningConfig(BaseModel):
-    positioning_mode: str = "kinematic"
+    positioning_mode: str = "single"  # prcopt_default.mode (mrtk_opt.c)
     correction: str = "auto"   # none/igs/igs-rts/qzs-madoca/gal-has/bds-b2b/southpan-pvs/qzs-clas
     frequency: str = "l1+l2"
     signal_mode: str = "frequency"
@@ -180,7 +181,7 @@ class ARThresholds(BaseModel):
     ratio1: float = 0.9999
     ratio5: float = 0.0
     ratio6: float = 0.0
-    alpha: str = "0.1%"
+    alpha: str = "5%"  # MRTKLIB v0.7.20: applied by PPP-RTK too (#267)
     elevation_mask: float = 0.0
     hold_elevation: float = 0.0
     max_pdop_ar: float = 0.0       # v0.7.6 (0: no limit)
@@ -226,6 +227,7 @@ class AmbiguityResolutionConfig(BaseModel):
 
 class RejectionConfig(BaseModel):
     innovation: float = 30.0
+    code_innovation: float | None = None  # None: not written, mrtk uses innovation; 0: no test
     l1_l2_residual: float = 0.0
     dispersive: float = 0.0
     non_dispersive: float = 0.0
@@ -260,6 +262,7 @@ class MeasurementErrorConfig(BaseModel):
     snr_error: float = 0.0         # v0.7.6
     ionosphere: float = 0.0        # v0.7.6 (stats_erriono)
     troposphere: float = 0.0       # v0.7.6 (stats_errtrop)
+    semicodeless_code_factor: float = 1.0
 
 
 class InitialStdConfig(BaseModel):
@@ -514,8 +517,7 @@ class MrtkPostService:
             "5%": "5%", "10%": "10%", "20%": "20%",
         }
 
-        def _s(v: str) -> str:
-            return f'"{v}"'
+        _s = toml_string
 
         def _b(v: bool) -> str:
             return "true" if v else "false"
@@ -533,7 +535,7 @@ class MrtkPostService:
 
         # ── [positioning] ─────────────────────────────────────────────────
         lines.append("[positioning]")
-        lines.append(f"mode                = {_s(pos_mode_map.get(p.positioning_mode, 'kinematic'))}")
+        lines.append(f"mode                = {_s(pos_mode_map.get(p.positioning_mode, 'single'))}")
         lines.append(f"correction          = {_s(p.correction)}")
 
         is_madoca_ppp = p.positioning_mode in ("ppp-kinematic", "ppp-static", "ppp-fixed")
@@ -612,7 +614,6 @@ class MrtkPostService:
         lines.append(f"iono_compensation  = {_s(cor.iono_compensation)}")
         lines.append(f"partial_ar         = {_b(cor.partial_ar)}")
         lines.append(f"shapiro_delay      = {_b(cor.shapiro_delay)}")
-        lines.append(f"exclude_qzs_ref    = {_b(cor.exclude_qzs_ref)}")
         lines.append(f"no_phase_bias_adj  = {_b(cor.no_phase_bias_adj)}")
         lines.append(f"gps_frequency      = {_s(cor.gps_frequency)}")
         lines.append(f"qzs_frequency      = {_s(cor.qzs_frequency)}")
@@ -735,7 +736,7 @@ class MrtkPostService:
             lines.append(f"ratio5         = {t.ratio5}")
         if t.ratio6:
             lines.append(f"ratio6         = {t.ratio6}")
-        lines.append(f"alpha          = {_s(alpha_map.get(t.alpha, '0.1%'))}")
+        lines.append(f"alpha          = {_s(alpha_map.get(t.alpha, '5%'))}")
         lines.append(f"elevation_mask = {t.elevation_mask}")
         lines.append(f"hold_elevation = {t.hold_elevation}")
         if t.max_pdop_ar:
@@ -779,6 +780,8 @@ class MrtkPostService:
         rej = config.rejection
         lines.append("[rejection]")
         lines.append(f"innovation         = {rej.innovation}")
+        if rej.code_innovation is not None:
+            lines.append(f"code_innovation    = {rej.code_innovation}")
         lines.append(f"gdop               = {rej.gdop}")
         if rej.l1_l2_residual:
             lines.append(f"l1_l2_residual     = {rej.l1_l2_residual}")
@@ -831,6 +834,8 @@ class MrtkPostService:
             lines.append(f"ionosphere          = {me.ionosphere}")
         if me.troposphere:
             lines.append(f"troposphere         = {me.troposphere}")
+        if me.semicodeless_code_factor != 1.0:
+            lines.append(f"semicodeless_code_factor = {me.semicodeless_code_factor}")
         if me.ura_ratio:
             lines.append(f"ura_ratio           = {me.ura_ratio}")
         lines.append("")
@@ -890,7 +895,10 @@ class MrtkPostService:
             lines.append("")
         if srv.sbas_satellite and srv.sbas_satellite != "0":
             lines.append("[input.sbas]")
-            lines.append(f"satellite = {srv.sbas_satellite}")
+            # An integer in TOML, but a text field in the form: anything else
+            # is quoted, so that it cannot make the whole file invalid.
+            sat = srv.sbas_satellite.strip()
+            lines.append(f"satellite = {int(sat) if _INTEGER.fullmatch(sat) else _s(sat)}")
             lines.append("")
 
         # ── [antenna.rover] ──────────────────────────────────────────────

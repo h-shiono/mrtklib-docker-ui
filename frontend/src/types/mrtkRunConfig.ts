@@ -14,7 +14,7 @@ export type StreamType = 'off' | 'serial' | 'file' | 'tcpsvr' | 'tcpcli' | 'ntri
 
 export type StreamFormat =
   | 'rtcm3' | 'ubx' | 'sbf' | 'binex' | 'rinex'
-  | 'clas' | 'l6e' | 'nmea' | '';
+  | 'qgc' | 'dgs' | 'clas' | 'l6e' | 'nmea' | '';
 
 export interface StreamConfig {
   type: StreamType;

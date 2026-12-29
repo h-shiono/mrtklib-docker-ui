@@ -49,10 +49,54 @@ describe('parseNtripPath', () => {
       'user:pass@caster/MOUNT',
       { user: 'user', password: 'pass', host: 'caster', port: '', mount: 'MOUNT' },
     ],
+    // percent-encoded password: decodetcppath URL-decodes it, so the field
+    // shows the decoded text (the literal '%' was sent as '%25')
+    [
+      'user:p%2541ss@caster:2101/M',
+      { user: 'user', password: 'p%41ss', host: 'caster', port: '2101', mount: 'M' },
+    ],
     // empty
     ['', { user: '', password: '', host: '', port: '', mount: '' }],
   ])('%s', (path, expected) => {
     expect(parseNtripPath(path)).toEqual(expected);
+  });
+});
+
+describe('percent-encoding of credentials (mrtk decodetcppath)', () => {
+  it('encodes a literal % in the password as %25 so mrtk keeps it', () => {
+    const path = composeNtripPath({
+      user: '', password: 'p%41ss', host: 'caster', port: '2101', mount: 'M',
+    });
+    expect(path).toBe(':p%2541ss@caster:2101/M');
+  });
+
+  it('round-trips a password that contains a percent sign', () => {
+    const fields: NtripFields = {
+      user: 'u', password: '50%off', host: 'h', port: '2101', mount: 'M',
+    };
+    expect(parseNtripPath(composeNtripPath(fields))).toEqual(fields);
+  });
+
+  it('decodes a multibyte (UTF-8) escape as one character', () => {
+    // '%C3%A9' is 'é'; decode the bytes as UTF-8, not one char per byte
+    expect(parseNtripPath(':%C3%A9@h:2101/M').password).toBe('é');
+  });
+
+  it('round-trips a non-ASCII password', () => {
+    const fields: NtripFields = {
+      user: '', password: 'é', host: 'h', port: '2101', mount: 'M',
+    };
+    expect(parseNtripPath(composeNtripPath(fields))).toEqual(fields);
+  });
+
+  it('encodes a colon in the user so the split stays unambiguous', () => {
+    const path = composeNtripPath({
+      user: 'a:b', password: 'pw', host: 'h', port: '2101', mount: 'M',
+    });
+    expect(path).toBe('a%3Ab:pw@h:2101/M');
+    expect(parseNtripPath(path)).toEqual({
+      user: 'a:b', password: 'pw', host: 'h', port: '2101', mount: 'M',
+    });
   });
 });
 

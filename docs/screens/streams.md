@@ -20,7 +20,9 @@ where receivers are configured, and where CLAS to RTCM3 runs.
   port has to be published from the container, see
   [Security](../deployment/security.md#threat-model).
 - **NTRIP fields**: host, port, mountpoint, user and password are entered
-  separately. NTRIP Server has no user name, and NTRIP Caster no host.
+  separately. NTRIP Server has no user name, and NTRIP Caster no host. A whole
+  path pasted into Host is split into the fields. Enter the user and password as
+  they are, without `%` encoding.
 - **Saving**: a file output (with the `::T` and `::S=` options) is
   restart-safe. If the file already exists, or another relay writes it, the
   relay writes to `_2`, `_3`, … instead of overwriting it.

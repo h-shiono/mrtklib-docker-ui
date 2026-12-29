@@ -42,6 +42,21 @@ PPP    = ppp-kine / ppp-static / ppp-fixed
 PPP-RTK = ppp-rtk (CLAS)
 VRS    = vrs-rtk
 
+## Correction source and satellite ephemeris
+In [positioning], set both `correction` and `satellite_ephemeris` for PPP,
+PPP-RTK and VRS. MRTKLIB refuses any other pair:
+correction = "igs"                                 -> "precise"
+correction = "igs-rts" or "qzs-madoca"             -> "brdc+ssrapc" or "brdc+ssrcom"
+correction = "gal-has", "bds-b2b", "southpan-pvs"  -> "brdc+ssrapc"
+correction = "qzs-clas" with mode = "ppp-rtk"      -> "brdc+ssrapc"
+correction = "qzs-clas" with mode = "vrs-rtk"      -> "brdc" or "precise"
+Other modes: leave out `correction`; `satellite_ephemeris` is usually "brdc".
+"igs" with [ambiguity_resolution] mode other than "off" also needs
+[positioning.atmosphere] ionosphere = "est-stec". For float PPP, which needs no
+phase biases, use ionosphere = "dual-freq" and mode = "off".
+"southpan-pvs" is float only: mode = "off", at least two frequencies, and
+[signals] gps = "L1/L5", galileo = "E1/E5a".
+
 ## Bundled correction files (available at these paths in the container)
 CLAS PPP-RTK:
   satellite_atx  = "/opt/mrtklib/corrections/clas/igs14_L5copy.atx"

@@ -52,6 +52,8 @@ Reports from other receivers and regions are very welcome on
 | Septentrio mosaic-CLAS | SBF: Untested | Untested | No preset |
 | u-blox ZED-F9P | UBX RXM-RAWX / SFRBX, NMEA: Real. NAV-PVT / NAV-SAT: Untested | Read and apply: Real (see below) | — |
 | u-blox NEO-D9C | — (L6 only) | Read and apply: Real (see below) | — |
+| Quectel LG290P | NMEA, RTCM3 message types: Untested. Not the QGC frames | — (commands by hand in the Console) | — |
+| DATAGNSS MA-10P | RTCM3 message types: Untested. Not the DGS frames | — | — |
 
 - **Monitor decode**: the Monitor decodes NMEA, Septentrio SBF
   (PVTGeodetic, MeasEpoch, ChannelStatus, SatVisibility), u-blox UBX (NAV-PVT,
@@ -66,6 +68,11 @@ Reports from other receivers and regions are very welcome on
   page itself was checked in Chrome against a simulated ZED-F9P (read, preset,
   apply and read back, save, and a receiver that refuses keys newer than its
   firmware).
+- **Quectel LG290P and DATAGNSS MA-10P** are inputs for Real-time; the
+  RINEX Converter reads LG290P logs too. With the receivers connected (Browser
+  serial on macOS): MADOCA-PPP on the LG290P up to PPP, CLAS on the MA-10P up to
+  Fix. With recorded data: also Galileo HAS on the LG290P. Each needs a setting changed after the preset is loaded, see
+  [Real-time with open correction services](../guides/realtime-services.md#service-by-service).
 - **CLAS to RTCM3** ships with a preset for the mosaic-G5, the only receiver
   it has been used with. It needs one serial port that carries SBF out and
   RTCM3 in.

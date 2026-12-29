@@ -75,7 +75,6 @@
         "iono_compensation": "ssr",
         "partial_ar": true,
         "shapiro_delay": true,
-        "exclude_qzs_ref": true,
         "no_phase_bias_adj": true,
         "gps_frequency": "l1+l5",
         "qzs_frequency": "l1+l5",
@@ -134,6 +133,7 @@
     },
     "rejection": {
       "innovation": 31.5,
+      "code_innovation": 1.5,
       "l1_l2_residual": 1.5,
       "dispersive": 1.5,
       "non_dispersive": 1.5,
@@ -163,7 +163,8 @@
         "snr_max": 1.5,
         "snr_error": 1.5,
         "ionosphere": 1.5,
-        "troposphere": 1.5
+        "troposphere": 1.5,
+        "semicodeless_code_factor": 2.5
       },
       "initial_std": {
         "bias": 31.5,
@@ -384,7 +385,6 @@
         "iono_compensation": "ssr",
         "partial_ar": true,
         "shapiro_delay": true,
-        "exclude_qzs_ref": true,
         "no_phase_bias_adj": true,
         "gps_frequency": "l1+l5",
         "qzs_frequency": "l1+l5",
@@ -458,6 +458,7 @@
     },
     "rejection": {
       "innovation": 31.5,
+      "code_innovation": 1.5,
       "gdop": 31.5,
       "l1_l2_residual": 1.5,
       "dispersive": 1.5,
@@ -487,6 +488,7 @@
         "snr_error": 1.5,
         "ionosphere": 1.5,
         "troposphere": 1.5,
+        "semicodeless_code_factor": 2.5,
         "ura_ratio": 1.5
       },
       "initial_std": {

@@ -1,7 +1,7 @@
 {
   "config": {
     "positioning": {
-      "positioning_mode": "kinematic",
+      "positioning_mode": "single",
       "correction": "none",
       "frequency": "l1+l2",
       "signal_mode": "frequency",
@@ -75,7 +75,6 @@
         "iono_compensation": "off",
         "partial_ar": false,
         "shapiro_delay": false,
-        "exclude_qzs_ref": false,
         "no_phase_bias_adj": false,
         "gps_frequency": "auto",
         "qzs_frequency": "auto",
@@ -107,7 +106,7 @@
         "ratio1": 0.9999,
         "ratio5": 0.0,
         "ratio6": 0.0,
-        "alpha": "0.1%",
+        "alpha": "5%",
         "elevation_mask": 0.0,
         "hold_elevation": 0.0,
         "max_pdop_ar": 0.0,
@@ -134,6 +133,7 @@
     },
     "rejection": {
       "innovation": 30.0,
+      "code_innovation": null,
       "l1_l2_residual": 0.0,
       "dispersive": 0.0,
       "non_dispersive": 0.0,
@@ -163,7 +163,8 @@
         "snr_max": 0.0,
         "snr_error": 0.0,
         "ionosphere": 0.0,
-        "troposphere": 0.0
+        "troposphere": 0.0,
+        "semicodeless_code_factor": 1.0
       },
       "initial_std": {
         "bias": 30.0,
@@ -313,7 +314,7 @@
   },
   "toml": {
     "positioning": {
-      "mode": "kinematic",
+      "mode": "single",
       "correction": "none",
       "frequency": "l1+2",
       "solution_type": "forward",
@@ -376,7 +377,6 @@
         "iono_compensation": "off",
         "partial_ar": false,
         "shapiro_delay": false,
-        "exclude_qzs_ref": false,
         "no_phase_bias_adj": false,
         "gps_frequency": "auto",
         "qzs_frequency": "auto",
@@ -407,7 +407,7 @@
       "thresholds": {
         "ratio": 3.0,
         "ratio1": 0.9999,
-        "alpha": "0.1%",
+        "alpha": "5%",
         "elevation_mask": 0.0,
         "hold_elevation": 0.0
       },
@@ -482,9 +482,9 @@
       },
       "base": {
         "position_type": "llh",
-        "position_1": 0.0,
+        "position_1": 90.0,
         "position_2": 0.0,
-        "position_3": 0.0,
+        "position_3": -6335367.6285,
         "type": "",
         "delta_e": 0.0,
         "delta_n": 0.0,
@@ -555,6 +555,8 @@
     "receiver.reference_type",
     "antenna.rover.antenna_type_enabled",
     "antenna.rover.antenna_type",
+    "antenna.base.mode",
+    "antenna.base.values",
     "antenna.base.antenna_type_enabled",
     "antenna.base.antenna_type",
     "output.debug_trace",

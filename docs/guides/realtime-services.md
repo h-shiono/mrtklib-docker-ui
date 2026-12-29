@@ -95,7 +95,20 @@ it.
       on the NEO-D9C. **Rover**: the ZED-F9P, format **u-blox**.
       **Correction**: the NEO-D9C, format **u-blox** (UBX-RXM-QZSSL6). A raw
       L6 stream uses format **CLAS L6**.
-    - Checked through the UI with real data.
+    - **DATAGNSS MA-10P**: the receiver has two serial ports. **Rover**:
+      Serial B (D10P, 230400 baud), format **RTCM3**; the port must send MSM7
+      and ephemerides, not NMEA. **Correction**: Serial A (QZS-6C, 115200
+      baud), format **DATAGNSS DGS (L6)**. On macOS the name of Serial A ends
+      in 1 and that of Serial B in 3 (`cu.usbmodem…1`, `cu.usbmodem…3`). Setup:
+      [MRTKLIB's MA-10P guide](https://h-shiono.github.io/MRTKLIB/hardware/clas-ma10p/).
+    - Septentrio, u-blox and the MA-10P are checked through the UI with real
+      data.
+
+    !!! warning "MA-10P: change the frequencies after loading the preset"
+        In **Mode → Corrections**, set both selects of **GPS / QZS Freq** to
+        `l1+l5`. The preset uses L2, which the MA-10P does not receive. Nothing
+        reports an error, but it fixes much less: on 134 instead of 285 of 295
+        epochs in a recording.
 
     MRTKLIB: [Quick Start: CLAS PPP-RTK](https://h-shiono.github.io/MRTKLIB/guide/quickstart-clas/),
     [Real-Time CLAS](https://h-shiono.github.io/MRTKLIB/reference/rtkrcv-clas-realtime/).
@@ -114,8 +127,26 @@ it.
       (receiver output preset *MADOCA L6E*). **Rover**: the ZED-F9P, format
       **u-blox**. **Correction**: the NEO-D9C, format **u-blox**. Not yet
       checked through the UI.
+    - **Quectel LG290P**: one serial port (460800 baud) carries observations,
+      ephemeris and L6E. **Rover**: format **Quectel QGC (LG290P)**.
+      **Correction**: off. Switch its output on first, see
+      [Quectel LG290P setup](#quectel-lg290p-setup). Checked through the UI
+      with a real receiver, up to PPP (float).
     - Checked through the UI with real data, on a mosaic-G5 (one SBF
       stream).
+
+    !!! warning "The first fixes can be wrong"
+        While the solution still converges, *Fix* can appear at a wrong position.
+        On a mosaic-G5 with a partly blocked sky, *Fix* came about a minute
+        after the first PPP solution and was about 2 m off horizontally and 4.5 m
+        in height, compared with CLAS. Wait until the position in **2D** stops
+        moving before you use it.
+
+    !!! warning "LG290P: change the ionosphere after loading the preset"
+        In **Mode → Masks & Environment**, set **Ionosphere** to
+        *Iono-Free LC*. The result is then float PPP. The preset resolves
+        ambiguities, and on the LG290P, which receives no L6D, it can show
+        *Fix* at a wrong position: 0.6 to 0.9 m off in height in a recording.
 
     MRTKLIB: [Quick Start: MADOCA-PPP](https://h-shiono.github.io/MRTKLIB/guide/quickstart-madoca-ppp/).
 
@@ -128,7 +159,10 @@ it.
       E6*. One SBF stream carries observations, ephemeris and the HAS pages
       (GALRawCNAV).
     - **Rover**: format **Septentrio SBF**. **Correction**: off.
-    - Checked through the UI with real data.
+    - **Quectel LG290P**: the same preset, with **Rover** format **Quectel QGC
+      (LG290P)**. See [Quectel LG290P setup](#quectel-lg290p-setup). Checked
+      with recorded data only.
+    - Septentrio is checked through the UI with real data.
 
     MRTKLIB: [Quick Start: Galileo HAS PPP](https://h-shiono.github.io/MRTKLIB/guide/quickstart-gal-has/).
 
@@ -178,3 +212,45 @@ it.
 
     MRTKLIB: [Quick Start: IGS-RTS PPP](https://h-shiono.github.io/MRTKLIB/guide/quickstart-igs-rts/),
     [NTRIP Streams](https://h-shiono.github.io/MRTKLIB/guide/ntrip/).
+
+## Quectel LG290P setup
+
+The output MRTKLIB needs has to be switched on once. The commands can be sent
+from the UI: start the port as a stream in [Streams](../screens/streams.md)
+(460800 baud), open its **Console** tab and enter them one at a time. The
+receiver answers each with a `$PQTM…,OK` sentence, which shows in the
+**Messages** tab as an NMEA message. MRTKLIB's
+[LG290P guide](https://h-shiono.github.io/MRTKLIB/hardware/lg290p/) explains
+the commands.
+
+L6 (MADOCA), HAS and PPP-B2b frames, and the receiver time that dates them:
+
+```text
+$PQTMCFGMSGRATE,W,1,1,0AB6,1,1*53
+$PQTMCFGMSGRATE,W,1,1,0AB2,1,1*57
+$PQTMCFGMSGRATE,W,1,1,0AE6,1,1*54
+$PQTMCFGMSGRATE,W,1,1,0821,1,1*5D
+```
+
+RTCM3 observations (MSM7, 1 Hz) and ephemerides (every 30 s):
+
+```text
+$PQTMCFGRTCM,W,7,0,-90.0,07,06,2,30*08
+$PQTMCFGMSGRATE,W,RTCM3-107X,10,0*1F
+$PQTMCFGMSGRATE,W,RTCM3-1019,1*54
+$PQTMCFGMSGRATE,W,RTCM3-1020,1*5E
+$PQTMCFGMSGRATE,W,RTCM3-1042,1*5A
+$PQTMCFGMSGRATE,W,RTCM3-1044,1*5C
+$PQTMCFGMSGRATE,W,RTCM3-1046,1*5E
+```
+
+Save, then restart the module. The RTCM3 settings only take effect after both:
+
+```text
+$PQTMSAVEPAR*5A
+$PQTMSRR*4B
+```
+
+The restart can end the stream. Start it again, and check that **Messages**
+lists RTCM3 1077 and 1019. The QGC frames do not show there by name: the
+decoder of the Messages tab and the Monitor does not know them.

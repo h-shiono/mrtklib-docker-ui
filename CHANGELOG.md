@@ -6,6 +6,106 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-29
+
+MRTKLIB 0.7.21, corrected MADOCA-PPP and CLAS presets, and Real-time input from
+the Quectel LG290P and the DATAGNSS MA-10P. What to check when you upgrade is in
+[the release notes](docs/releases/release-notes-v0.5.2.md).
+
+### Added
+- Real-time: input format **Quectel QGC (LG290P)** (#268). One serial port gives
+  observations and MADOCA L6E or Galileo HAS corrections.
+- Real-time: input format **DATAGNSS DGS (L6)** for the QZS-6C module of the
+  MA-10P (#247).
+- [Real-time with open correction services](docs/guides/realtime-services.md)
+  says what to connect for both receivers, and which preset setting to change.
+- RINEX Converter: receiver format **Quectel QGC (LG290P)** (#268).
+- Configuration: fields for the Doppler cycle slip threshold (#231), and for two
+  keys of MRTKLIB 0.7.19 (#248): **Code Innov Thr** (DGPS and RTK;
+  empty is not the same as 0) and **Semi-codeless** (PPP). A value
+  from an imported TOML now shows in the form.
+- Streams: a whole NTRIP path pasted into **Host** is split into the separate
+  fields (#265, #270, contributed by @yasunorioi). A path with a user or a
+  password replaces both, so the old password is not sent to the new caster.
+
+### Changed
+- The form starts with positioning mode *Single* instead of *Kinematic*, as
+  MRTKLIB does, so Post-processing needs no base station file to begin with. A
+  TOML without a mode is read as *Single* too. The settings your browser
+  remembers and your presets keep their mode.
+- MRTKLIB 0.7.19 → 0.7.21 (#267). Some results change; see
+  [the upgrade notes](docs/deployment/upgrade.md#upgrading-to-v052).
+- **AR Significance Level** defaults to `5%` instead of `0.1%` (#267). MRTKLIB
+  used 5 % for `0.1%` in CLAS PPP-RTK and now applies the value as written. An
+  existing configuration with `0.1%` is converted when it is read, except for
+  VRS-RTK.
+- **Satellite Ephemeris** offers only the values that match the correction
+  source and changes with it (#267). MRTKLIB now refuses the other pairs. An
+  existing configuration is corrected when it is read.
+- The same thing looks the same on every screen (#204):
+  - The status bar shows the Real-time solution only while there is one, and only
+    on the other screens.
+  - Post-processing says "No output yet" until the first run ends, instead of
+    "Waiting for output" next to "File not found". Every empty view uses the same
+    text style.
+  - Post-processing shows the quality of a run as a dot and a word, like
+    Real-time.
+  - Data Downloader, Time Converter and AI Settings use the form layout of the
+    other screens.
+  - Smaller fixes: checkboxes no longer look like radio buttons, the AR section
+    does not scroll sideways at 1280 px, and tabs, status badges and the
+    CLAS to RTCM3 Start button have one size.
+- The app and the documentation site show the MRTKLIB logo in the header and as
+  the browser tab icon.
+- Development: the frontend states the Node.js versions it needs (#277,
+  contributed by @yasunorioi).
+
+### Removed
+- The **Excl QZS Ref** switch (#267). MRTKLIB dropped the key, which never had
+  an effect.
+
+### Fixed
+- A new PPP configuration runs with the form's defaults (#274). Picking a PPP
+  mode gives **Ionosphere** *Iono-Free LC* and **AR Mode** *OFF* if both still
+  have their default; `mrtk` refused the defaults. Leaving PPP gives the
+  defaults back.
+- The form says so when `mrtk` would refuse the settings for the correction
+  source, and what to change (#274).
+- A TOML without `correction` is read as MRTKLIB reads it (#267): IGS products
+  only with a precise ephemeris, otherwise MADOCA. It was always taken as IGS.
+- Real-time shows an `[ERROR]` line when `mrtk` refuses the configuration
+  (#267), and no longer reports it as started (#274). The run stays open then,
+  without computing anything.
+- RINEX Converter: with a trace level set, the trace file is written to
+  `/workspace/rtlog/convbin/convbin.trace`, and the log says so (#267).
+- Real-time: the bundled preset **QZSS MADOCA (PPP-Kinematic)** resolves the
+  ambiguities of Galileo, QZSS and BeiDou too (#269). It did so for GPS only,
+  so it fixed late or not at all. A preset you saved from it keeps the old
+  value: load the bundled preset again, or check all four constellations
+  under **PPP-AR Systems**.
+- Real-time: the bundled preset **QZSS CLAS (PPP-RTK)** uses QZSS L2 from
+  Septentrio receivers, and no longer names a Trimble receiver (#269).
+- Streams: the Septentrio receiver preset **MADOCA-PPP (QZSS L6E)** also outputs
+  the GLONASS and BeiDou ephemerides (`GLONav`, `BDSNav`). The Real-time preset
+  uses both constellations, but the receiver did not send their ephemerides.
+  Apply the preset again and save it to boot to add them.
+- Strings in the generated TOML are escaped (#263). A `"` or `\` in an NTRIP
+  password or another text option made the file invalid, and `mrtk run` then
+  ran with its defaults and ignored every setting. The TOML Preview shows the
+  same escapes.
+- Streams: a `%` in an NTRIP user name or password reaches the caster as entered
+  (#265, contributed by @yasunorioi). `mrtk` decoded sequences such as `%41`.
+- A satellite number for SBAS that is not a number no longer makes the
+  generated TOML invalid (#263).
+- Real-time shows an `[ERROR]` line when `mrtk` cannot read the generated
+  configuration (#263).
+- Clicking the option that is already selected no longer changes a field (#282).
+  It emptied **Type** and **Format** in Real-time, where Start then failed, and
+  **Type** in Streams. Some fields of the RINEX Converter and the Data
+  Downloader went back to their default.
+- A request the server refuses as invalid shows the field and the reason
+  instead of `[object Object]` (#282).
+
 ## [0.5.1] - 2026-12-23
 
 No configuration change is needed to upgrade from 0.5.0.

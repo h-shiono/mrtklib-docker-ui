@@ -39,6 +39,9 @@ _stopped: Optional[asyncio.subprocess.Process] = None
 # await before assigning _process, so two requests could otherwise both run.
 _start_lock = asyncio.Lock()
 
+# mrtk convert writes its trace, convbin.trace, to the working directory.
+TRACE_WORKDIR = WORKSPACE_ROOT / "rtlog" / "convbin"
+
 
 def _busy() -> bool:
     return (_process is not None and _process.returncode is None) or (_job is not None and not _job.done())
@@ -262,8 +265,18 @@ async def _start_convert_locked(request: ConvertRequest) -> ConvertResponse:
     await _broadcast({"type": "log", "message": f"[CMD] {cmd_str}"})
 
     try:
+        workdir: Path | None = None
+        if request.trace_level > 0:
+            try:
+                TRACE_WORKDIR.mkdir(parents=True, exist_ok=True)
+                workdir = TRACE_WORKDIR
+            except OSError as e:  # e.g. local dev without /workspace
+                await _broadcast({"type": "log", "message": f"[WARN] Cannot create {TRACE_WORKDIR} ({e})"})
+            trace_file = (workdir or Path.cwd()) / "convbin.trace"
+            await _broadcast({"type": "log", "message": f"[INFO] Trace file: {trace_file}"})
         _process = await asyncio.create_subprocess_exec(
             *cmd,
+            cwd=workdir,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
