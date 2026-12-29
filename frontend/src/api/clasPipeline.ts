@@ -1,6 +1,7 @@
 /**
  * API client for the CLAS pipeline (mrtk relay + mrtk cssr2rtcm3).
  */
+import { apiErrorMessage } from '../utils/apiError';
 
 const API_BASE = '/api/clas-pipeline';
 
@@ -46,7 +47,7 @@ export interface PipelineStartRequest {
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || 'API request failed');
+    throw new Error(apiErrorMessage(err, 'API request failed'));
   }
   return res.json();
 }

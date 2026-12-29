@@ -73,6 +73,7 @@ import type { BuilderConfig } from './types/streamConfig';
 import { generateRelayArgs, parseRelayArgs } from './utils/streamArgs';
 import { hasMaskedPassword } from './utils/maskPath';
 import { FONT_SIZE, MONO } from './utils/typography';
+import { ConfigSelect } from './components/common/ConfigSelect';
 import { FormRow } from './components/common/FormRow';
 import { StreamCardHeader } from './components/common/StreamCardHeader';
 import { FORM_LABEL_GAP, FORM_ROW_HEIGHT, MIN_PANEL_HEIGHT, SCREEN_HEIGHT } from './utils/formLayout';
@@ -859,7 +860,9 @@ interface RelayStream {
   logLines: string[];
 }
 
-const STREAM_TYPE_OPTIONS = [
+interface StreamTypeOption { value: StreamType; label: string; disabled?: boolean }
+
+const STREAM_TYPE_OPTIONS: StreamTypeOption[] = [
   { value: 'serial', label: 'Serial' },
   { value: 'tcpcli', label: 'TCP Client' },
   { value: 'tcpsvr', label: 'TCP Server' },
@@ -868,13 +871,13 @@ const STREAM_TYPE_OPTIONS = [
 ];
 /** NTRIP Server (push) and NTRIP Caster are output-only roles, so they are
  *  offered on outputs only (see StreamPathHelp "output only"). */
-const OUTPUT_TYPE_OPTIONS = [
+const OUTPUT_TYPE_OPTIONS: StreamTypeOption[] = [
   ...STREAM_TYPE_OPTIONS,
   { value: 'ntripsvr', label: 'NTRIP Server' },
   { value: 'ntripcas', label: 'NTRIP Caster' },
 ];
 /** Inputs also take a serial port this page opens (Web Serial, #136). */
-const INPUT_TYPE_OPTIONS = [
+const INPUT_TYPE_OPTIONS: StreamTypeOption[] = [
   ...STREAM_TYPE_OPTIONS,
   { value: 'browser', label: 'Browser serial', disabled: !BROWSER_SERIAL_AVAILABLE },
 ];
@@ -1326,9 +1329,9 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                     >
                       <Stack gap={6}>
                         <Group gap={FORM_LABEL_GAP} wrap="nowrap">
-                          <Select
+                          <ConfigSelect
                             value={stream.input.type}
-                            onChange={(v) => handleInputTypeChange(stream.id, v as StreamType)}
+                            onChange={(type) => handleInputTypeChange(stream.id, type)}
                             data={INPUT_TYPE_OPTIONS}
                             style={{ width: 120, flexShrink: 0 }}
                           />
@@ -1380,9 +1383,9 @@ function MultiStreamPanel({ onLiveChange }: { onLiveChange?: (state: LiveState |
                         {stream.outputs.map((output) => (
                           <Stack key={output.id} gap={6}>
                             <Group gap={FORM_LABEL_GAP} wrap="nowrap">
-                              <Select
+                              <ConfigSelect
                                 value={output.type}
-                                onChange={(v) => handleOutputTypeChange(stream.id, output.id, v as StreamType)}
+                                onChange={(type) => handleOutputTypeChange(stream.id, output.id, type)}
                                 data={OUTPUT_TYPE_OPTIONS}
                                 style={{ width: 120, flexShrink: 0 }}
                               />

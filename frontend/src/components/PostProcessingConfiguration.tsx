@@ -31,6 +31,7 @@ import { liveState, processTone, type ProcessState } from '../utils/status';
 import { useConfigLock } from '../hooks/useConfigLock';
 import { keepNotInToml, tomlToConfig } from '../utils/tomlImport';
 import { PRIMARY_MIN_WIDTH } from '../utils/formLayout';
+import { apiErrorMessage } from '../utils/apiError';
 
 interface PostProcessingConfigurationProps {
   onConfigChange: (config: MrtkPostConfig) => void;
@@ -121,7 +122,7 @@ export function PostProcessingConfiguration({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Import failed' }));
-        throw new Error(err.detail || 'Import failed');
+        throw new Error(apiErrorMessage(err, 'Import failed'));
       }
       const { config: parsed } = await res.json();
       const mapped = tomlToConfig(parsed);

@@ -3,6 +3,7 @@
  */
 
 import type { MrtkPostConfig, MrtkPostInputFiles, MrtkPostTimeRange } from '../types/mrtkPostConfig';
+import { apiErrorMessage } from '../utils/apiError';
 
 const API_BASE = '/api/mrtk-post';
 
@@ -24,18 +25,7 @@ export interface MrtkPostExecuteRequest {
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));
-    // FastAPI validation errors return detail as an array of objects
-    let message = 'API request failed';
-    if (typeof error.detail === 'string') {
-      message = error.detail;
-    } else if (Array.isArray(error.detail)) {
-      message = error.detail
-        .map((e: { msg?: string; loc?: string[] }) =>
-          e.loc ? `${e.loc.join('.')}: ${e.msg}` : e.msg || String(e)
-        )
-        .join('; ');
-    }
-    throw new Error(message);
+    throw new Error(apiErrorMessage(error, 'API request failed'));
   }
   return response.json();
 }
@@ -97,7 +87,7 @@ export async function exportConf(config: Record<string, unknown>): Promise<void>
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(typeof error.detail === 'string' ? error.detail : 'Failed to export conf');
+    throw new Error(apiErrorMessage(error, 'Failed to export conf'));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
