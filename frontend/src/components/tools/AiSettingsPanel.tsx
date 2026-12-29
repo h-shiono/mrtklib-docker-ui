@@ -7,8 +7,10 @@ import {
   Select,
   Button,
   Alert,
-  Box,
 } from '@mantine/core';
+import { FormRow } from '../common/FormRow';
+import { SectionHeader } from '../common/SectionHeader';
+import { MONO } from '../../utils/typography';
 import { notifications } from '@mantine/notifications';
 import { IconCheck, IconAlertTriangle, IconPlugConnected } from '@tabler/icons-react';
 
@@ -83,40 +85,27 @@ export function AiSettingsPanel({ onSettingsSaved }: AiSettingsPanelProps) {
 
   return (
     <Stack gap="lg" style={{ maxWidth: 560 }}>
-      <Text size="sm" fw={500}>AI Settings</Text>
-
       {/* API Key + Model */}
-      <Stack gap="sm">
-        <Text size="xs" fw={600} c="dimmed" style={{ textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          Anthropic API
-        </Text>
+      <Stack gap={6}>
+        <SectionHeader title="Anthropic API" />
+        <FormRow label="API Key">
+          <PasswordInput
+            placeholder={configured ? '(configured — enter new key to update)' : 'sk-ant-...'}
+            value={apiKey}
+            onChange={(e) => setApiKey(e.currentTarget.value)}
+            styles={{ innerInput: { fontFamily: MONO } }}
+          />
+        </FormRow>
+        <FormRow label="Model">
+          <Select
+            data={MODEL_OPTIONS}
+            value={model}
+            allowDeselect={false}
+            onChange={(v) => v && setModel(v)}
+          />
+        </FormRow>
 
-        <Group justify="space-between" align="flex-end" mb={6}>
-          <Text size="sm" c="dimmed" style={{ width: 130, flexShrink: 0 }}>API Key</Text>
-          <Box style={{ flex: 1 }}>
-            <PasswordInput
-              size="xs"
-              placeholder={configured ? '(configured — enter new key to update)' : 'sk-ant-...'}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.currentTarget.value)}
-              style={{ fontFamily: 'var(--mantine-font-family-monospace)' }}
-            />
-          </Box>
-        </Group>
-
-        <Group justify="space-between" align="center" mb={6}>
-          <Text size="sm" c="dimmed" style={{ width: 130, flexShrink: 0 }}>Model</Text>
-          <Box style={{ flex: 1 }}>
-            <Select
-              size="xs"
-              data={MODEL_OPTIONS}
-              value={model}
-              onChange={(v) => v && setModel(v)}
-            />
-          </Box>
-        </Group>
-
-        <Group gap="xs">
+        <Group gap="xs" mt={6}>
           <Button size="xs" onClick={handleSave} loading={saving}>
             Save
           </Button>

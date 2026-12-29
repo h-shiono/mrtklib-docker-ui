@@ -21,6 +21,7 @@ import {
   xyzToLlh,
 } from './enuUtils';
 import { MapView } from './MapView';
+import { EmptyState } from '../common/EmptyState';
 import { ChartView, X_AXIS_LABELLED, X_AXIS_TICKS_ONLY, type ChartMarker } from './ChartView';
 import { Plot2DView } from './Plot2DView';
 import type {
@@ -258,11 +259,7 @@ export function PositionViewer({
 
   if (epochs.length === 0) {
     return (
-      <Stack align="center" justify="center" h={maxHeight} gap="xs">
-        <Text size="sm" c="dimmed" fs="italic" ff="monospace">
-          {emptyText}
-        </Text>
-      </Stack>
+      <EmptyState height={maxHeight}>{emptyText}</EmptyState>
     );
   }
 

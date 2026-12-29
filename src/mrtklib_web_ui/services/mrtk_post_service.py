@@ -227,6 +227,7 @@ class AmbiguityResolutionConfig(BaseModel):
 
 class RejectionConfig(BaseModel):
     innovation: float = 30.0
+    code_innovation: float | None = None  # None: not written, mrtk uses innovation; 0: no test
     l1_l2_residual: float = 0.0
     dispersive: float = 0.0
     non_dispersive: float = 0.0
@@ -261,6 +262,7 @@ class MeasurementErrorConfig(BaseModel):
     snr_error: float = 0.0         # v0.7.6
     ionosphere: float = 0.0        # v0.7.6 (stats_erriono)
     troposphere: float = 0.0       # v0.7.6 (stats_errtrop)
+    semicodeless_code_factor: float = 1.0
 
 
 class InitialStdConfig(BaseModel):
@@ -778,6 +780,8 @@ class MrtkPostService:
         rej = config.rejection
         lines.append("[rejection]")
         lines.append(f"innovation         = {rej.innovation}")
+        if rej.code_innovation is not None:
+            lines.append(f"code_innovation    = {rej.code_innovation}")
         lines.append(f"gdop               = {rej.gdop}")
         if rej.l1_l2_residual:
             lines.append(f"l1_l2_residual     = {rej.l1_l2_residual}")
@@ -830,6 +834,8 @@ class MrtkPostService:
             lines.append(f"ionosphere          = {me.ionosphere}")
         if me.troposphere:
             lines.append(f"troposphere         = {me.troposphere}")
+        if me.semicodeless_code_factor != 1.0:
+            lines.append(f"semicodeless_code_factor = {me.semicodeless_code_factor}")
         if me.ura_ratio:
             lines.append(f"ura_ratio           = {me.ura_ratio}")
         lines.append("")

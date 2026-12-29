@@ -94,7 +94,8 @@ const SECTION_SEARCH: Record<string, string[]> = {
     // Rejection Criteria (merged into Kalman Filter from the former Advanced section)
     'rejection criteria', 'innovation threshold', 'l1 l2 residual', 'dispersive residual',
     'non-dispersive residual', 'hold chi-square', 'fix chi-square', 'max gdop', 'pseudorange diff',
-    'pos error count', 'rejection.innovation', 'rejection.l1_l2_residual', 'rejection.dispersive',
+    'pos error count', 'code innovation', 'pseudorange innovation', 'semi-codeless code factor', 'semicodeless',
+    'kalman_filter.measurement_error.semicodeless_code_factor', 'rejection.code_innovation', 'rejection.innovation', 'rejection.l1_l2_residual', 'rejection.dispersive',
     'rejection.non_dispersive', 'rejection.gdop',
   ],
 

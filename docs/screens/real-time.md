@@ -23,7 +23,7 @@ client of `localhost:PORT`.
 - **2D**: an east / north scatter at a 1:1 scale, coloured by quality.
 - **Map**: the solution on a basemap (Leaflet). 2D and Map can be shown alone
   or side by side.
-- **Time series** of the position.
+- **Time series** of quality, satellites and AR ratio.
 - **Sky plot** and **SNR** bars, coloured by constellation, with used and
   unused satellites marked and details on hover.
 - **Solution** and **Trace**: the solution text and the debug trace as they

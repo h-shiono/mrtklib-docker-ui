@@ -101,8 +101,8 @@ it.
       baud), format **DATAGNSS DGS (L6)**. On macOS the name of Serial A ends
       in 1 and that of Serial B in 3 (`cu.usbmodem…1`, `cu.usbmodem…3`). Setup:
       [MRTKLIB's MA-10P guide](https://h-shiono.github.io/MRTKLIB/hardware/clas-ma10p/).
-    - Septentrio and u-blox are checked through the UI with real data. The
-      MA-10P is too, up to Float; Fix with recorded data only.
+    - Septentrio, u-blox and the MA-10P are checked through the UI with real
+      data.
 
     !!! warning "MA-10P: change the frequencies after loading the preset"
         In **Mode → Corrections**, set both selects of **GPS / QZS Freq** to
@@ -134,6 +134,13 @@ it.
       with a real receiver, up to PPP (float).
     - Checked through the UI with real data, on a mosaic-G5 (one SBF
       stream).
+
+    !!! warning "The first fixes can be wrong"
+        While the solution still converges, *Fix* can appear at a wrong position.
+        On a mosaic-G5 with a partly blocked sky, *Fix* came about a minute
+        after the first PPP solution and was about 2 m off horizontally and 4.5 m
+        in height, compared with CLAS. Wait until the position in **2D** stops
+        moving before you use it.
 
     !!! warning "LG290P: change the ionosphere after loading the preset"
         In **Mode → Masks & Environment**, set **Ionosphere** to

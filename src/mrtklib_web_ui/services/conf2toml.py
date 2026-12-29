@@ -5,7 +5,8 @@ Vendored from MRTKLIB `scripts/tools/conf2toml.py`
 logic in sync with upstream — those tables are the source of truth for the
 v0.7.6 config schema. The only local changes are string-oriented helpers
 (`parse_conf_text`, `dumps`, `convert_text`) added for use from the web API,
-`REMOVED_KEYS`, and the removal of the standalone argparse CLI.
+`REMOVED_KEYS`, the `alpha` conversion in `parse_conf_text`, and the removal of
+the standalone argparse CLI.
 """
 
 from __future__ import annotations
@@ -622,6 +623,13 @@ def parse_conf_text(content: str) -> dict[str, OrderedDict]:
             # Unknown key — put in [unknown] section
             sect = _ensure_section("unknown")
             sect[key] = (raw_val, comment)
+
+    # Local addition: a .conf predates MRTKLIB 0.7.20. Up to then PPP-RTK used
+    # 5 % for 0.1%, the old default; only VRS-RTK applied it (#267).
+    mode = sections.get("positioning", {}).get("mode", ("", ""))[0]
+    thresholds = sections.get("ambiguity_resolution.thresholds", {})
+    if mode != "vrs-rtk" and thresholds.get("alpha", ("", ""))[0] == "0.1%":
+        thresholds["alpha"] = ("5%", thresholds["alpha"][1])
 
     return sections
 

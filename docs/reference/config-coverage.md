@@ -15,8 +15,8 @@ default.
   Post-processing. `both` means not checked one by one: the option is in the
   shared option table.
 
-- Keys the UI writes: 206, with a control: 204
-- MRTKLIB keys the UI never writes: 6 (kept from an imported TOML on export)
+- Keys the UI writes: 208, with a control: 208
+- MRTKLIB keys the UI never writes: 4 (kept from an imported TOML on export)
 
 ## Keys the UI writes
 
@@ -102,6 +102,7 @@ default.
 | `kalman_filter.measurement_error.phase` | `kalmanFilter.measurementError.phase` | yes | both |
 | `kalman_filter.measurement_error.phase_baseline` | `kalmanFilter.measurementError.phaseBaseline` | yes | both |
 | `kalman_filter.measurement_error.phase_elevation` | `kalmanFilter.measurementError.phaseElevation` | yes | both |
+| `kalman_filter.measurement_error.semicodeless_code_factor` | `kalmanFilter.measurementError.semicodelessCodeFactor` | yes | both |
 | `kalman_filter.measurement_error.snr_error` | `kalmanFilter.measurementError.snrError` | yes | both |
 | `kalman_filter.measurement_error.snr_max` | `kalmanFilter.measurementError.snrMax` | yes | both |
 | `kalman_filter.measurement_error.troposphere` | `kalmanFilter.measurementError.troposphere` | yes | both |
@@ -109,7 +110,7 @@ default.
 | `kalman_filter.process_noise.accel_h` | `kalmanFilter.processNoise.accelH` | yes | both |
 | `kalman_filter.process_noise.accel_v` | `kalmanFilter.processNoise.accelV` | yes | both |
 | `kalman_filter.process_noise.bias` | `kalmanFilter.processNoise.bias` | yes | both |
-| `kalman_filter.process_noise.clock_stability` | `kalmanFilter.processNoise.clockStability` | — | both |
+| `kalman_filter.process_noise.clock_stability` | `kalmanFilter.processNoise.clockStability` | yes | both |
 | `kalman_filter.process_noise.ifb` | `kalmanFilter.processNoise.ifb` | yes | both |
 | `kalman_filter.process_noise.iono_max` | `kalmanFilter.processNoise.ionoMax` | yes | both |
 | `kalman_filter.process_noise.iono_time_const` | `kalmanFilter.processNoise.ionoTimeConst` | yes | both |
@@ -200,6 +201,7 @@ default.
 | `positioning.systems` | `positioning.constellations.beidou`<br>`positioning.constellations.galileo`<br>`positioning.constellations.glonass`<br>`positioning.constellations.gps`<br>`positioning.constellations.irnss`<br>`positioning.constellations.qzss`<br>`positioning.constellations.sbas` | yes | both |
 | `positioning.tdcp` | `positioning.tdcp` | yes | both |
 | `positioning.tdcp_jump` | `positioning.tdcp`<br>`positioning.tdcpJump` | yes | both |
+| `rejection.code_innovation` | `rejection.codeInnovation` | yes | both |
 | `rejection.dispersive` | `rejection.dispersive` | yes | both |
 | `rejection.fix_chi_square` | `rejection.fixChiSquare` | yes | both |
 | `rejection.gdop` | `rejection.gdop` | yes | both |
@@ -226,7 +228,7 @@ default.
 | `signals.galileo` | `positioning.positioningMode`<br>`positioning.signals`<br>`signalSelection.galileo` | yes | both |
 | `signals.gps` | `positioning.positioningMode`<br>`positioning.signals`<br>`signalSelection.gps` | yes | both |
 | `signals.qzs` | `positioning.positioningMode`<br>`positioning.signals`<br>`signalSelection.qzs` | yes | both |
-| `slip_detection.doppler` | `slipDetection.doppler` | — | both |
+| `slip_detection.doppler` | `slipDetection.doppler` | yes | both |
 | `slip_detection.threshold` | `slipDetection.threshold` | yes | both |
 
 ## Frontend fields that are not TOML keys
@@ -247,14 +249,12 @@ default.
 ## MRTKLIB keys the UI never writes
 
 No control and no field. A key from an imported TOML survives export through
-`extraToml` (#230); otherwise `mrtk` uses its default. `mrtk run` started from the UI drops `console.passwd`: the UI logs in to the console without one.
+`extraToml` (#230); otherwise `mrtk` uses its default. `mrtk run` started from the UI drops `console.passwd`: the UI logs in to the console without one. The other `console.*` keys only format the `solution` command of the telnet console, which the UI does not use.
 
 - `console.passwd` (console-passwd)
 - `console.solflag` (console-solflag)
 - `console.soltype` (console-soltype)
 - `console.timetype` (console-timetype)
-- `kalman_filter.measurement_error.semicodeless_code_factor` (stats-semicodeless)
-- `rejection.code_innovation` (pos2-rejcode)
 
 ## MRTKLIB keys written outside the config form
 

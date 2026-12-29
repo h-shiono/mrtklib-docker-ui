@@ -41,6 +41,7 @@ import { FONT_SIZE, MONO } from '../utils/typography';
 import { FormRow } from './common/FormRow';
 import { FORM_LABEL_GAP, FORM_LABEL_WIDTH, FORM_ROW_HEIGHT } from '../utils/formLayout';
 import { SectionHeader } from './common/SectionHeader';
+import { EmptyState } from './common/EmptyState';
 import { LogView } from './common/LogView';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -707,7 +708,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
         >
           <Group gap="xs">
             <Title order={5}>{tool === 'hatanaka' ? 'Hatanaka Compression' : 'RINEX Converter'}</Title>
-            <Text size="xs" c="dimmed">{tool === 'hatanaka' ? 'rnx2crx / crx2rnx' : 'convbin'}</Text>
+            <Text size="xs" c="dimmed">{tool === 'hatanaka' ? 'rnx2crx / crx2rnx' : 'mrtk convert'}</Text>
           </Group>
           <Group gap="xs">
             <StatusBadge tone={processTone(status)}>{statusLabel}</StatusBadge>
@@ -1181,7 +1182,8 @@ export function ConversionPanel({ tool, onBusyChange }: {
                   Console
                 </UnstyledButton>
                 <UnstyledButton
-                  onClick={() => { if (previewEnabled) setRightTab('preview'); }}
+                  onClick={() => setRightTab('preview')}
+                  disabled={!previewEnabled}
                   style={{
                     padding: '2px 10px',
                     fontSize: FONT_SIZE.body,
@@ -1316,9 +1318,7 @@ export function ConversionPanel({ tool, onBusyChange }: {
                     )}
                   </>
                 ) : (
-                  <Stack align="center" justify="center" style={{ flex: 1 }}>
-                    <Text size="xs" c="dimmed" fs="italic">No preview available</Text>
-                  </Stack>
+                  <EmptyState style={{ flex: 1 }}>No preview available</EmptyState>
                 )}
               </Box>
             )}

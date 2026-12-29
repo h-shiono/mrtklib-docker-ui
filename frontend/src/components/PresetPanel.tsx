@@ -22,6 +22,7 @@ import {
   IconCopy,
   IconPencil,
 } from '@tabler/icons-react';
+import { EmptyState } from './common/EmptyState';
 import type { MrtkPostConfig } from '../types/mrtkPostConfig';
 import { configToBackend } from '../utils/configToBackend';
 import { tomlToConfig } from '../utils/tomlImport';
@@ -168,10 +169,9 @@ export function PresetPanel({ opened, onClose, mode, currentConfig, onLoad, load
 
           <ScrollArea style={{ flex: 1 }}>
             {presets.length === 0 ? (
-              <Stack align="center" gap="xs" py="xl">
-                <Text size="sm" c="dimmed" ta="center">No presets saved yet.</Text>
-                <Text size="xs" c="dimmed" ta="center">Save your current configuration to reuse it later.</Text>
-              </Stack>
+              <EmptyState>
+                No presets saved yet. Save your current configuration to reuse it later.
+              </EmptyState>
             ) : (
               <Stack gap={4}>
                 {presets.map((p) => (

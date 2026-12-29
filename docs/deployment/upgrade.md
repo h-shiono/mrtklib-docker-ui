@@ -29,9 +29,10 @@ The container restart stops anything that runs in it: a Real-time run, the
 Streams relays, a Monitor session. Start them again afterwards.
 
 Read the upgrade notes of every minor version between yours and the new one.
-A change that needs something from you only comes in a minor release
+A change that needs something from most users only comes in a minor release
 (v0.4.0, v0.5.0, …), and its notes say what to do. A patch release
-(v0.5.1, …) never needs anything.
+(v0.5.1, …) needs nothing for the usual configurations; its release notes name
+the exceptions, if there are any.
 
 ## MRTKLIB versions
 
@@ -50,8 +51,8 @@ follows that version.
 | v0.1.0 | 0.6.4 |
 
 - MRTKLIB is updated together with a UI release, never on its own.
-- When an MRTKLIB update changes the TOML or a result in a way you have to act
-  on, the UI release that brings it is a minor one, and its upgrade notes
+- When an MRTKLIB update changes the TOML or a result in a way most users have
+  to act on, the UI release that brings it is a minor one, and its upgrade notes
   carry MRTKLIB's. Otherwise it can come in a patch release.
 - The `MRTKLIB_BRANCH` build argument builds the image with another MRTKLIB
   branch or tag. That works for trying a version out, but it is not
@@ -69,8 +70,10 @@ Older configurations:
 
 ## Upgrading to v0.5.2
 
-Nothing needs to be done: v0.5.2 converts your configurations when it reads
-them. It moves from MRTKLIB 0.7.19 to 0.7.21, and some results change.
+There is no setting to change first: v0.5.2 converts your configurations when it
+reads them. It moves from MRTKLIB 0.7.19 to 0.7.21, and some results change.
+Two cases need a look: a preset you saved from the bundled MADOCA preset, and PPP
+with `igs` and Broadcast. Both are described below.
 
 ### Configurations are converted
 
@@ -89,13 +92,25 @@ browser remembers. A preset file itself changes only when you save it again.
   `igs-rts`, which gives the same solution. `igs` with Broadcast becomes
   Precise, so it needs SP3 and clock files.
 - **Excl QZS Ref** is gone. It never had an effect.
+- **A TOML without a positioning mode** is read as *Single*, as `mrtk` does. It
+  was read as *Kinematic*. Files the UI wrote always have a mode.
 
-Two cases are not converted:
+Three cases are not converted:
+
+- a preset you saved from **QZSS MADOCA (PPP-Kinematic)**. The bundled preset
+  resolved ambiguities for GPS only, and the UI cannot tell that from your own
+  choice. Load the bundled preset again, or check all four constellations under
+  **PPP-AR Systems** and save.
 
 - a TOML exported from an older version that you give directly to `mrtk`
   0.7.20 or later, outside the UI. Import it and export it again.
-- a TOML written by hand with `alpha = "0.1%"` and without `exclude_qzs_ref`.
+- a TOML with `alpha = "0.1%"` and without `exclude_qzs_ref`: written by hand,
+  or converted from a `.conf` with MRTKLIB's `conf2toml.py`.
   The UI takes that value as your choice and keeps it.
+
+The Septentrio receiver preset **MADOCA-PPP (QZSS L6E)** in Streams now outputs
+the GLONASS and BeiDou ephemerides too. Apply it again and save it to boot to
+have them.
 
 ### Results that change
 
@@ -109,7 +124,7 @@ From MRTKLIB [0.7.20](https://h-shiono.github.io/MRTKLIB/releases/release-notes-
   dynamics also changes when a velocity component is zero.
 - **Real-time with GLONASS L2** from Septentrio, NovAtel or Javad: L2C/A is
   used first, as in Post-processing.
-- **Slip Threshold — LG `0`** turns that test off in every engine.
+- **Slip LG `0`** turns that test off in every engine.
 
 From MRTKLIB [0.7.21](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.21/):
 

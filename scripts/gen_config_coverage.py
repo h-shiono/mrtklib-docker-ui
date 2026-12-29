@@ -109,6 +109,8 @@ def backend_map() -> dict[str, set[str]]:
         return flat(tomllib.loads(service.generate_conf_file(MrtkPostConfig.model_validate(d))))
 
     def alternatives(v):
+        if v is None:  # an optional number
+            return [1.5, 0.0]
         if isinstance(v, bool):
             return [not v]
         if isinstance(v, int):
@@ -156,10 +158,13 @@ def mrtklib_sources(repo: Path, tag: str) -> dict[str, str]:
 
 
 def form_paths() -> set[str]:
-    """Frontend fields the form reads (``config.a.b``, not ``...config.a.b`` spreads)."""
+    """Frontend fields the form reads (``config.a.b``, not ``...config.a.b`` spreads).
+
+    A trailing method call (``config.a.b.toExponential()``) is not part of the path.
+    """
     text = FORM.read_text()
     text = text[: text.index("export function TomlDrawer")]
-    return set(re.findall(r"(?<!\.\.\.)\bconfig\.([a-zA-Z]+(?:\.[a-zA-Z0-9]+)+)", text))
+    return set(re.findall(r"(?<!\.\.\.)\bconfig\.([a-zA-Z]+(?:\.[a-zA-Z0-9]+\b(?!\())+)", text))
 
 
 def on_form(path: str, paths: set[str]) -> bool:
@@ -253,7 +258,8 @@ def main() -> None:
           "No control and no field. A key from an imported TOML survives export through",
           "`extraToml` (#230); otherwise `mrtk` uses its default. `mrtk run`"
           " started from the UI drops `console.passwd`: the UI logs in to the"
-          " console without one.", ""]
+          " console without one. The other `console.*` keys only format the"
+          " `solution` command of the telnet console, which the UI does not use.", ""]
     L += [f"- `{k}` ({mapping[k]})" for k in roundtrip]
     L += ["", "## MRTKLIB keys written outside the config form", ""]
     groups: dict[str, list[str]] = {}

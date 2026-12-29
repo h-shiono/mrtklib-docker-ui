@@ -1,8 +1,9 @@
 import { useEffect, useRef, useMemo } from 'react';
 import { useElementSize } from '@mantine/hooks';
-import { useMantineColorScheme, Stack, Text } from '@mantine/core';
+import { useMantineColorScheme } from '@mantine/core';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
+import { EmptyState } from '../common/EmptyState';
 import { FONT_SIZE, CANVAS_MONO } from '../../utils/typography';
 
 interface SnrChartProps {
@@ -267,21 +268,13 @@ export function SnrChart({
   // After the hooks: they must run on every render.
   if (mode === 'elevation' && !hasElevation) {
     return (
-      <Stack align="center" justify="center" h={height} gap="xs">
-        <Text size="sm" c="dimmed" fs="italic" ff="monospace">
-          NAV file required for SNR vs Elevation plot
-        </Text>
-      </Stack>
+      <EmptyState height={height}>NAV file required for SNR vs Elevation plot</EmptyState>
     );
   }
 
   if (plotData.xArr.length === 0) {
     return (
-      <Stack align="center" justify="center" h={height} gap="xs">
-        <Text size="sm" c="dimmed" fs="italic" ff="monospace">
-          No SNR data available
-        </Text>
-      </Stack>
+      <EmptyState height={height}>No SNR data available</EmptyState>
     );
   }
 

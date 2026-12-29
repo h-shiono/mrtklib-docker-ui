@@ -65,6 +65,7 @@ import { SectionHeader } from './common/SectionHeader';
 import { WorkspaceTabBar } from './common/WorkspaceTabBar';
 import { PRIMARY_MIN_WIDTH } from '../utils/formLayout';
 import { LogView } from './common/LogView';
+import { emptyOutputText, TRACE_OFF_TEXT } from '../utils/emptyText';
 import { useUnseenErrors } from '../hooks/useUnseenErrors';
 import { useReportLive } from '../hooks/useReportLive';
 import { useConfigLock } from '../hooks/useConfigLock';
@@ -925,7 +926,7 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                         epochs={positionEpochs}
                         dataKey={`rt:${sessionKey}`}
                         maxHeight={panelHeight}
-                        emptyText={isRunning ? 'Waiting for positions…' : 'No position data'}
+                        emptyText={emptyOutputText(isRunning)}
                         views={positionViews}
                       />
                     </div>
@@ -949,7 +950,6 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                   height={panelHeight}
                   active={monitorTab === 'solution'}
                   running={isRunning}
-                  emptyText="No solution data yet."
                 />
               </Tabs.Panel>
 
@@ -992,11 +992,11 @@ export function RealTimeProcessing({ onConfigChange, onNavigateToAiSettings, aiC
                     )}
                   emptyText={
                     traceFile
-                      ? 'Waiting for trace output...'
+                      ? 'Waiting for trace output…'
                       : config.output.debugTrace === 'off'
-                        ? 'Trace output is disabled. Set Debug Trace level > 0 in the Output section.'
+                        ? TRACE_OFF_TEXT
                         : isRunning
-                          ? 'Waiting for the trace file...'
+                          ? 'Waiting for the trace file…'
                           : 'Trace output will appear here while running.'
                   }
                 />

@@ -65,6 +65,7 @@ import { FormRow } from './common/FormRow';
 import { FORM_LABEL_GAP, MIN_PANEL_HEIGHT, PRIMARY_MIN_WIDTH } from '../utils/formLayout';
 import { WorkspaceTabBar } from './common/WorkspaceTabBar';
 import { LogView } from './common/LogView';
+import { emptyOutputText } from '../utils/emptyText';
 import { useUnseenErrors } from '../hooks/useUnseenErrors';
 
 
@@ -604,7 +605,7 @@ export function StreamMonitorPanel({ configOpen = true, onToggleConfig, onLiveCh
                           dataKey={positionKey}
                           maxHeight={chartHeight}
                           timeSystem={showOverlay ? overlayTimeSystem : primary.epochs[primary.epochs.length - 1]?.time_sys ?? 'GPST'}
-                          emptyText={live ? 'Waiting for positions…' : 'No position data'}
+                          emptyText={emptyOutputText(live)}
                           views={positionViews}
                           overlay={positionOverlay}
                         />
@@ -624,7 +625,6 @@ export function StreamMonitorPanel({ configOpen = true, onToggleConfig, onLiveCh
                     height={chartHeight}
                     active={tab === 'solution'}
                     running={live}
-                    emptyText="No solution data yet."
                   />
                 </Tabs.Panel>
 
