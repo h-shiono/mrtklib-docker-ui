@@ -103,6 +103,8 @@ const INPUT_FORMATS: { value: StreamFormat; label: string }[] = [
   { value: 'rtcm3', label: 'RTCM3' },
   { value: 'ubx', label: 'u-blox' },
   { value: 'sbf', label: 'Septentrio SBF' },
+  { value: 'qgc', label: 'Quectel QGC (LG290P)' },
+  { value: 'dgs', label: 'DATAGNSS DGS (L6)' },
   { value: 'binex', label: 'BINEX' },
   { value: 'rinex', label: 'RINEX' },
   { value: 'clas', label: 'CLAS L6' },
@@ -199,7 +201,7 @@ const RAW_LOG_PREFIX: Record<RawLogInput, string> = {
 
 const RAW_LOG_EXT: Record<StreamFormat, string> = {
   rtcm3: 'rtcm3', ubx: 'ubx', sbf: 'sbf', binex: 'bnx', rinex: 'obs',
-  clas: 'l6', l6e: 'l6', nmea: 'nmea', '': 'raw',
+  qgc: 'qgc', dgs: 'dgs', clas: 'l6', l6e: 'l6', nmea: 'nmea', '': 'raw',
 };
 
 // Hourly files: %Y=year, %n=DOY, %H=hour code (a-x). Keywords are expanded

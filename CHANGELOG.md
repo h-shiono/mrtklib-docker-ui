@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+- Real-time: input format **Quectel QGC (LG290P)** (#268). One serial port gives
+  observations and MADOCA L6E or Galileo HAS corrections.
+- Real-time: input format **DATAGNSS DGS (L6)** for the QZS-6C module of the
+  MA-10P (#247).
+- [Real-time with open correction services](docs/guides/realtime-services.md)
+  says what to connect for both receivers, and which preset setting to change.
+- RINEX Converter: receiver format **Quectel QGC (LG290P)** (#268).
+
 ### Changed
 - The form starts with positioning mode *Single* instead of *Kinematic*, as
   MRTKLIB does, so Post-processing needs no base station file to begin with. A
