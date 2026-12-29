@@ -36,7 +36,9 @@ conversions and the list of results that change.
 ## Presets corrected
 
 - **QZSS MADOCA (PPP-Kinematic)** resolves the ambiguities of Galileo, QZSS and
-  BeiDou too. It did so for GPS only, so it fixed late or not at all
+  BeiDou too. It did so for GPS only, so it fixed late or not at all. The first
+  fixes can still be metres off while the solution converges; wait until the
+  position settles
   ([#269](https://github.com/h-shiono/mrtklib-docker-ui/issues/269)).
 - **QZSS CLAS (PPP-RTK)** uses QZSS L2 from Septentrio receivers, and no longer
   names a Trimble receiver
@@ -52,8 +54,7 @@ conversions and the list of results that change.
   (LG290P)* and *DATAGNSS DGS (L6)*. Each needs one setting changed after you load
   the bundled preset; see
   [Real-time with open correction services](../guides/realtime-services.md).
-  With real receivers, the LG290P has reached PPP and the MA-10P Float; a CLAS
-  fix with the MA-10P is only checked with recorded data so far
+  With real receivers, the LG290P has reached PPP and the MA-10P a CLAS fix
   ([#268](https://github.com/h-shiono/mrtklib-docker-ui/issues/268),
   [#247](https://github.com/h-shiono/mrtklib-docker-ui/issues/247)).
 - **RINEX Converter** reads Quectel QGC files

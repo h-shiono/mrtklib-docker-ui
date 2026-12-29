@@ -71,8 +71,7 @@ Reports from other receivers and regions are very welcome on
 - **Quectel LG290P and DATAGNSS MA-10P** are inputs for Real-time; the
   RINEX Converter reads LG290P logs too. With the receivers connected (Browser
   serial on macOS): MADOCA-PPP on the LG290P up to PPP, CLAS on the MA-10P up to
-  Float. With recorded data: also Galileo HAS on the LG290P and Fix on the
-  MA-10P. Each needs a setting changed after the preset is loaded, see
+  Fix. With recorded data: also Galileo HAS on the LG290P. Each needs a setting changed after the preset is loaded, see
   [Real-time with open correction services](../guides/realtime-services.md#service-by-service).
 - **CLAS to RTCM3** ships with a preset for the mosaic-G5, the only receiver
   it has been used with. It needs one serial port that carries SBF out and
