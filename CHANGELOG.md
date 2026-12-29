@@ -12,8 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   which the receiver sends when they change, so Real-time could wait up to two
   hours for them and gave no solution, first seen with MADOCA-PPP on a mosaic-G5
   after a factory reset. Affects raw observations, CLAS, MADOCA-PPP, Galileo HAS
-  and SouthPAN PVS. **Load the preset again, Apply and Save to boot** on a
-  receiver that was set up with an earlier version.
+  and SouthPAN PVS. GLONASS comes in the raw form only (GLORawCA, no longer
+  GLONav): MADOCA-PPP did not use GLONASS with GLONav. **Load the preset again,
+  Apply and Save to boot** on a receiver that was set up with an earlier version.
 
 ## [0.5.2] - 2026-12-29
 

@@ -6,10 +6,20 @@ const NAV = /Nav\d?$/;
 const nav = (blocks: string[]) => blocks.filter((b) => NAV.test(b)).sort();
 
 describe('presetSelection', () => {
-  it('outputs the ephemerides of every constellation the MADOCA-PPP preset positions with', () => {
+  it('outputs the decoded ephemerides of GPS, Galileo, BeiDou and QZSS for MADOCA-PPP', () => {
     for (const model of ['mosaic-G5', 'mosaic-CLAS'] as const) {
       expect(nav(presetSelection('madoca', model).blocks))
-        .toEqual(['BDSNav', 'GALNav', 'GLONav', 'GPSNav', 'QZSNav']);
+        .toEqual(['BDSNav', 'GALNav', 'GPSNav', 'QZSNav']);
+    }
+  });
+
+  // MRTKLIB gives the two forms different issue numbers, and loses the
+  // ephemeris the corrections refer to when it gets both.
+  it('outputs the GLONASS ephemerides in the raw form only', () => {
+    for (const preset of SEPTENTRIO_PRESETS) {
+      for (const model of preset.models) {
+        expect(presetSelection(preset.id, model).blocks, `${preset.id} ${model}`).not.toContain('GLONav');
+      }
     }
   });
 

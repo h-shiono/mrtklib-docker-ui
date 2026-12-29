@@ -19,7 +19,10 @@ export const SEPTENTRIO_MODELS: SeptentrioModel[] = ['mosaic-G5', 'mosaic-X5', '
  *  Galileo: a full ephemeris every 30 s), so every service needs them too. */
 const GPS_GAL_NAV = ['GPSNav', 'GALNav', 'GPSRawCA', 'GALRawINAV'];
 const QZS_NAV = ['QZSNav', 'QZSRawL1CA'];
-const ALL_NAV = [...GPS_GAL_NAV, ...QZS_NAV, 'GLONav', 'BDSNav', 'GLORawCA', 'BDSRaw'];
+/** No GLONav: MRTKLIB numbers its ephemerides differently (IODE in minutes)
+ *  from those of GLORawCA (15-minute steps, as the MADOCA corrections use), so
+ *  with both, GLONASS drops out for about 100 s after every update. */
+const ALL_NAV = [...GPS_GAL_NAV, ...QZS_NAV, 'BDSNav', 'GLORawCA', 'BDSRaw'];
 /** SouthPAN PVS corrects the Galileo F/NAV ephemeris, not I/NAV. */
 const GPS_GAL_FNAV = ['GPSNav', 'GALNav', 'GPSRawCA', 'GALRawFNAV'];
 /** The receiver's own position, which the Monitor shows and #137 compares
