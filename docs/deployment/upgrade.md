@@ -124,7 +124,7 @@ From MRTKLIB [0.7.20](https://h-shiono.github.io/MRTKLIB/releases/release-notes-
   dynamics also changes when a velocity component is zero.
 - **Real-time with GLONASS L2** from Septentrio, NovAtel or Javad: L2C/A is
   used first, as in Post-processing.
-- **Slip Threshold — LG `0`** turns that test off in every engine.
+- **Slip LG `0`** turns that test off in every engine.
 
 From MRTKLIB [0.7.21](https://h-shiono.github.io/MRTKLIB/releases/release-notes-v0.7.21/):
 

@@ -1622,7 +1622,7 @@ export function ProcessingConfigPanel({ config, onConfigChange, execution, strea
                 {/* PPP-AR constellations ([ambiguity_resolution].systems bitmask) */}
                 <Group wrap="nowrap" align="center" gap={FORM_LABEL_GAP}>
                   <OptionLabel metaKey="ar.systems" style={OPT_LABEL_STYLE} />
-                  <Group wrap="nowrap" align="center" gap="sm" style={{ flex: 1, minWidth: 0 }}>
+                  <Group align="center" gap="xs" style={{ flex: 1, minWidth: 0 }}>
                     {AR_SYSTEM_BITS.map(({ label, bit }) => (
                       <Checkbox
                         key={bit}

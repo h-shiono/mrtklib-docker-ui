@@ -15,7 +15,6 @@ import {
   Title,
   useMantineColorScheme,
   ActionIcon,
-  Badge,
   Code,
   Alert,
   Select,
@@ -81,6 +80,8 @@ import { useElementSize, useLocalStorage } from '@mantine/hooks';
 import { WorkspaceTabBar } from './components/common/WorkspaceTabBar';
 import type { ViewMode } from './components/viewer';
 import { LogView } from './components/common/LogView';
+import { EmptyState } from './components/common/EmptyState';
+import { emptyOutputText, TRACE_OFF_TEXT } from './utils/emptyText';
 import { StreamWorkspace } from './components/StreamWorkspace';
 import { BAUD_RATES, BrowserSerialSession, DEFAULT_BAUD, isPickerCancelled, webSerialAvailable } from './utils/webSerial';
 
@@ -117,6 +118,8 @@ interface PostProcessingRightPanelProps {
   outputFile: string;
   /** The config writes the CLAS L6 source into the GGA station id. */
   clasSource: boolean;
+  /** Debug Trace is off, so a run writes no trace file. */
+  traceOff: boolean;
 }
 
 const PP_VIEWS: ViewMode[] = ['2d', 'enu', 'map'];
@@ -129,6 +132,7 @@ function PostProcessingRightPanel({
   failure,
   outputFile,
   clasSource,
+  traceOff,
 }: PostProcessingRightPanelProps) {
   const [rightTab, setRightTab] = useState<string | null>('chart');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -161,25 +165,24 @@ function PostProcessingRightPanel({
           <Group gap="xs">
             {progress ? (
               <>
-                <Badge size="sm" color={qualityColor(progress.quality)}>
+                <Box style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: qualityColor(progress.quality) }} />
+                <Text fw={600} style={{ fontSize: FONT_SIZE.label, color: qualityTextColor(progress.quality) }}>
                   {qualityLabel(progress.quality).toUpperCase()}
-                </Badge>
+                </Text>
                 <Text size="xs" ff="monospace" style={{ fontSize: FONT_SIZE.label }}>
                   {progress.epoch}
                 </Text>
               </>
             ) : (
-              <Text size="xs" c="dimmed" fs="italic">Processing...</Text>
+              <Text c="dimmed" style={{ fontSize: FONT_SIZE.label }}>Processing…</Text>
             )}
           </Group>
           <Group gap="xs">
             {progress?.ns !== null && progress?.ns !== undefined && (
-              <Badge size="xs" variant="light" color="blue">ns={progress.ns}</Badge>
+              <Text c="dimmed" style={{ fontFamily: MONO, fontSize: FONT_SIZE.label }}>Sat {progress.ns}</Text>
             )}
             {progress?.ratio !== null && progress?.ratio !== undefined && (
-              <Badge size="xs" variant="light" color={progress.ratio >= 3 ? 'green' : 'gray'}>
-                ratio={progress.ratio.toFixed(1)}
-              </Badge>
+              <Text c="dimmed" style={{ fontFamily: MONO, fontSize: FONT_SIZE.label }}>ratio {progress.ratio.toFixed(1)}</Text>
             )}
           </Group>
         </Group>
@@ -210,7 +213,7 @@ function PostProcessingRightPanel({
     if (processStatus === 'stopping') {
       return (
         <Group justify="center" px="sm" py={6}>
-          <Text size="xs" c="dimmed" fs="italic">Stopping mrtk post...</Text>
+          <Text c="dimmed" style={{ fontSize: FONT_SIZE.label }}>Stopping mrtk post…</Text>
         </Group>
       );
     }
@@ -239,15 +242,22 @@ function PostProcessingRightPanel({
       );
     }
 
-    // idle
+    // idle: the views below show this file if an earlier run left one
     return (
-      <Group justify="center" px="sm" py={6}>
-        <Text size="xs" c="dimmed" fs="italic">Waiting for output...</Text>
+      <Group gap="xs" px="sm" py={6} wrap="nowrap">
+        <Text c="dimmed" style={{ fontSize: FONT_SIZE.label }}>Output</Text>
+        <Text c="dimmed" truncate style={{ minWidth: 0, fontFamily: MONO, fontSize: FONT_SIZE.label }}>{outputFile}</Text>
       </Group>
     );
   };
 
   const contentHeight = Math.max(MIN_PANEL_HEIGHT, contentAreaHeight);
+
+  // Until a run has ended, a missing output file is no error.
+  const missingText =
+    processStatus === 'idle' ? emptyOutputText(false, 'Execute')
+    : processStatus === 'running' || processStatus === 'stopping' ? emptyOutputText(true)
+    : undefined;
 
   return (
     <Card withBorder p={0} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -309,6 +319,7 @@ function PostProcessingRightPanel({
             refreshKey={refreshKey}
             views={shownViews}
             clasSource={clasSource}
+            missingText={missingText}
           />
         </Tabs.Panel>
 
@@ -318,6 +329,7 @@ function PostProcessingRightPanel({
             outputFile={outputFile}
             refreshKey={refreshKey}
             maxHeight={contentHeight}
+            missingText={missingText}
           />
         </Tabs.Panel>
 
@@ -342,6 +354,7 @@ function PostProcessingRightPanel({
             refreshKey={refreshKey}
             maxHeight={contentHeight}
             fromEnd
+            missingText={traceOff ? TRACE_OFF_TEXT : missingText}
             noun="trace file"
             wrapToggle
           />
@@ -352,6 +365,8 @@ function PostProcessingRightPanel({
     </Card>
   );
 }
+
+const FILE_NOT_FOUND = 'File not found';
 
 // Lines fetched for the Solution / Trace views.
 const VIEW_MAX_LINES = 5000;
@@ -366,6 +381,7 @@ function SolutionView({
   fromEnd = false,
   noun = 'solution file',
   wrapToggle = false,
+  missingText,
 }: {
   outputFile: string;
   refreshKey: number;
@@ -373,6 +389,8 @@ function SolutionView({
   fromEnd?: boolean;
   noun?: string;
   wrapToggle?: boolean;
+  /** Shown instead of an error when the file does not exist. */
+  missingText?: string;
 }) {
   // `path` is the server-resolved path (a relative entry resolves under /workspace).
   const [loaded, setContent] = useState<{ path: string; content: string; returned: number; total: number } | null>(null);
@@ -407,6 +425,7 @@ function SolutionView({
     if (fromEnd) params.set('from_end', 'true');
     fetch(`/api/files/read?${params}`)
       .then((res) => {
+        if (res.status === 404) throw new Error(FILE_NOT_FOUND);
         if (!res.ok) throw new Error(`Failed to load: ${res.status}`);
         return res.json();
       })
@@ -434,25 +453,21 @@ function SolutionView({
 
   if (loading) {
     return (
-      <Stack align="center" justify="center" h={maxHeight} gap="xs" style={{ backgroundColor: consoleBg }}>
-        <Text size="xs" c="dimmed" style={{ fontFamily: MONO }}>Loading {noun}...</Text>
-      </Stack>
+      <EmptyState height={maxHeight} style={{ backgroundColor: consoleBg }}>Loading {noun}…</EmptyState>
     );
   }
 
   if (error) {
     return (
-      <Stack align="center" justify="center" h={maxHeight} gap="xs" style={{ backgroundColor: consoleBg }}>
-        <Text size="xs" c="dimmed" fs="italic" style={{ fontFamily: MONO }}>{error}</Text>
-      </Stack>
+      <EmptyState height={maxHeight} style={{ backgroundColor: consoleBg }}>
+        {error === FILE_NOT_FOUND && missingText ? missingText : error}
+      </EmptyState>
     );
   }
 
   if (!content) {
     return (
-      <Stack align="center" justify="center" h={maxHeight} gap="xs" style={{ backgroundColor: consoleBg }}>
-        <Text size="xs" c="dimmed" fs="italic" style={{ fontFamily: MONO }}>No {noun} to display</Text>
-      </Stack>
+      <EmptyState height={maxHeight} style={{ backgroundColor: consoleBg }}>No {noun} to display</EmptyState>
     );
   }
 
@@ -822,6 +837,7 @@ function PostProcessingPanel({ onNavigateToAiSettings, aiConfigured, configOpen 
           failure={failure}
           outputFile={adoptedOutput ?? outputFile}
           clasSource={config.positioning.positioningMode === 'ppp-rtk' && config.output.clasNmeaSourceId}
+          traceOff={config.output.debugTrace === 'off'}
         />
       }
     />
@@ -1452,10 +1468,12 @@ function StreamRelayView({ onRelayLive, onClasLive }: {
   return (
     <Stack gap="sm" h={SCREEN_HEIGHT}>
       <Tabs value={mode} onChange={setMode}>
-        <Tabs.List>
-          <Tabs.Tab value="multi-stream">Multi-Stream</Tabs.Tab>
-          <Tabs.Tab value="clas">CLAS to RTCM3</Tabs.Tab>
-        </Tabs.List>
+        <WorkspaceTabBar
+          tabs={[
+            { value: 'multi-stream', label: 'Multi-Stream' },
+            { value: 'clas', label: 'CLAS to RTCM3' },
+          ]}
+        />
       </Tabs>
       <div style={{ display: mode === 'multi-stream' ? undefined : 'none', flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <MultiStreamPanel onLiveChange={onRelayLive} />
@@ -1510,8 +1528,8 @@ const VIEW_NAME: Record<string, string> = Object.fromEntries(
 );
 
 
-/** Bottom status bar (console redesign Phase 2/4). Shows live RT solution
- *  values when a Real-time session is producing them; dashes otherwise. */
+/** Bottom status bar: mode and MRTKLIB version, and the live Real-time solution
+ *  while another screen is open (Real-time shows it in its own summary). */
 function StatusBar({ activeTab, mrtkVersion, rtStatus }: { activeTab: string; mrtkVersion: string; rtStatus: RtLiveStatus | null }) {
   const modeLabel =
     activeTab === 'realtime' ? 'real-time' :
@@ -1519,9 +1537,7 @@ function StatusBar({ activeTab, mrtkVersion, rtStatus }: { activeTab: string; mr
     (SECONDARY_VIEWS.find((v) => v.value === activeTab)?.label.toLowerCase() ?? activeTab);
 
   const cell = { fontFamily: MONO, fontSize: FONT_SIZE.label } as const;
-  const sat = rtStatus
-    ? (rtStatus.satsVisible > 0 ? `${rtStatus.ns}/${rtStatus.satsVisible}` : `${rtStatus.ns}`)
-    : '—/—';
+  const rt = activeTab === 'realtime' ? null : rtStatus;
 
   return (
     <Group
@@ -1531,25 +1547,24 @@ function StatusBar({ activeTab, mrtkVersion, rtStatus }: { activeTab: string; mr
       wrap="nowrap"
       style={{ fontFamily: MONO, fontSize: FONT_SIZE.label, color: 'var(--mantine-color-dimmed)', overflow: 'hidden' }}
     >
-      {rtStatus ? (
-        <Text span style={{ ...cell, color: qualityTextColor(rtStatus.quality), fontWeight: 600 }}>
-          ● {qualityLabel(rtStatus.quality).toUpperCase()}
-        </Text>
-      ) : (
-        <Text span style={{ ...cell, color: STATUS_COLOR.off }}>● —</Text>
-      )}
-      <Text span style={cell}>Sat {sat}</Text>
-      <Text span style={cell}>ratio {rtStatus ? rtStatus.ratio.toFixed(1) : '—'}</Text>
-      <Text span style={cell}>age {rtStatus ? `${rtStatus.age.toFixed(1)}s` : '—'}</Text>
       <Text span style={cell}>mode: {modeLabel}</Text>
       {mrtkVersion && (
         <Text span visibleFrom="md" style={cell}>MRTKLIB {mrtkVersion}</Text>
       )}
-      <Text span ml="auto" style={{ ...cell, whiteSpace: 'nowrap' }}>
-        {rtStatus
-          ? `N ${rtStatus.lat.toFixed(5)}  E ${rtStatus.lon.toFixed(5)}  H ${rtStatus.height.toFixed(1)} m`
-          : 'N —  E —  H — m'}
-      </Text>
+      {rt && (
+        <Group gap={18} ml="auto" wrap="nowrap" style={{ whiteSpace: 'nowrap' }}>
+          <Text span style={cell}>Real-time</Text>
+          <Text span style={{ ...cell, color: qualityTextColor(rt.quality), fontWeight: 600 }}>
+            ● {qualityLabel(rt.quality).toUpperCase()}
+          </Text>
+          <Text span style={cell}>Sat {rt.satsVisible > 0 ? `${rt.ns}/${rt.satsVisible}` : rt.ns}</Text>
+          <Text span style={cell}>ratio {rt.ratio.toFixed(1)}</Text>
+          <Text span style={cell}>age {rt.age.toFixed(1)}s</Text>
+          <Text span style={cell}>
+            {`N ${rt.lat.toFixed(5)}  E ${rt.lon.toFixed(5)}  H ${rt.height.toFixed(1)} m`}
+          </Text>
+        </Group>
+      )}
     </Group>
   );
 }

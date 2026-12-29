@@ -17,6 +17,7 @@ import {
   messageRowId,
   sortMessageTypes,
 } from '../utils/streamMessages';
+import { EmptyState } from './common/EmptyState';
 import { FONT_SIZE, MONO } from '../utils/typography';
 
 const LIST_WIDTH = 380;
@@ -36,14 +37,6 @@ function activateOnKey(event: KeyboardEvent, activate: () => void) {
   if (event.key !== 'Enter' && event.key !== ' ') return;
   event.preventDefault();
   activate();
-}
-
-function Placeholder({ children }: { children: string }) {
-  return (
-    <Text c="dimmed" fs="italic" p="xs" style={{ fontFamily: MONO, fontSize: FONT_SIZE.label }}>
-      {children}
-    </Text>
-  );
 }
 
 interface StreamMessagePanelProps {
@@ -74,7 +67,7 @@ export function StreamMessagePanel({
       <div style={{ width: LIST_WIDTH, flexShrink: 0, minWidth: 0, minHeight: 0 }}>
         <ScrollArea h={height}>
           {sorted.length === 0 ? (
-            <Placeholder>No messages yet.</Placeholder>
+            <EmptyState>No messages yet.</EmptyState>
           ) : (
             <Table stickyHeader highlightOnHover verticalSpacing={2} horizontalSpacing={6} layout="fixed">
               <Table.Thead>
@@ -146,9 +139,9 @@ function MessageRows({
 
       <ScrollArea style={{ flex: 1, minHeight: 0 }}>
         {selected === null ? (
-          <Placeholder>Select a message type on the left.</Placeholder>
+          <EmptyState>Select a message type on the left.</EmptyState>
         ) : rows.length === 0 ? (
-          <Placeholder>Waiting for this message…</Placeholder>
+          <EmptyState>Waiting for this message…</EmptyState>
         ) : (
           <Table
             stickyHeader

@@ -48,7 +48,8 @@ import { processTone, type LiveState, type ProcessState } from '../utils/status'
 import { useReportLive } from '../hooks/useReportLive';
 import { FONT_SIZE, MONO } from '../utils/typography';
 import { FormRow } from './common/FormRow';
-import { FORM_LABEL_GAP, FORM_LABEL_WIDTH } from '../utils/formLayout';
+import { WorkspaceTabBar } from './common/WorkspaceTabBar';
+import { FORM_LABEL_GAP, FORM_LABEL_WIDTH, PRIMARY_MIN_WIDTH } from '../utils/formLayout';
 import { LogView } from './common/LogView';
 import { BridgeMessages } from './BridgeMessages';
 
@@ -384,7 +385,8 @@ export function ClasPipelinePanel({ onLiveChange }: {
             <Button
               variant="filled"
               color="red"
-              size="compact-xs"
+              size="xs"
+              miw={PRIMARY_MIN_WIDTH}
               leftSection={<IconPlayerStop size={12} />}
               onClick={handleStop}
               loading={submitting}
@@ -395,7 +397,8 @@ export function ClasPipelinePanel({ onLiveChange }: {
             <Button
               variant="filled"
               color="green"
-              size="compact-xs"
+              size="xs"
+              miw={PRIMARY_MIN_WIDTH}
               leftSection={<IconPlayerPlay size={12} />}
               onClick={handleStart}
               loading={submitting}
@@ -416,7 +419,8 @@ export function ClasPipelinePanel({ onLiveChange }: {
               allowDeselect={false}
             />
           </FormRow>
-          <Text c="dimmed" pl={FORM_LABEL_WIDTH + FORM_LABEL_GAP} style={{ fontSize: FONT_SIZE.label }}>
+          <Text c="dimmed" pl={FORM_LABEL_WIDTH + FORM_LABEL_GAP}
+            style={{ fontSize: FONT_SIZE.label, maxWidth: `calc(${FORM_LABEL_WIDTH + FORM_LABEL_GAP}px + 65ch)` }}>
             {selectedReceiver?.notes}{selectedReceiver?.notes ? ' ' : ''}
             <Anchor href={RECEIVER_REQUEST_URL} target="_blank" rel="noreferrer" inherit>
               Request another receiver
@@ -598,11 +602,13 @@ export function ClasPipelinePanel({ onLiveChange }: {
       <Grid.Col span={{ base: 12, md: 6 }} h={{ base: 'auto', md: '100%' }}>
         <Card withBorder p="sm" h="100%" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <Tabs value={rightTab} onChange={setRightTab} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <Tabs.List>
-              <Tabs.Tab value="messages">Messages</Tabs.Tab>
-              <Tabs.Tab value="relay">mrtk relay</Tabs.Tab>
-              <Tabs.Tab value="cssr">mrtk cssr2rtcm3</Tabs.Tab>
-            </Tabs.List>
+            <WorkspaceTabBar
+              tabs={[
+                { value: 'messages', label: 'Messages' },
+                { value: 'relay', label: 'mrtk relay' },
+                { value: 'cssr', label: 'mrtk cssr2rtcm3' },
+              ]}
+            />
             <Tabs.Panel value="messages" pt="xs" style={{ flex: 1, minHeight: 0 }}>
               {rightTab === 'messages' && <BridgeMessages running={isRunning} />}
             </Tabs.Panel>

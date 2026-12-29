@@ -351,7 +351,7 @@ const OPTION_META_DEF = {
     modes: modes(MODE_SETS.RTK, MODE_SETS.PPP),
   },
   'rejection.code_innovation': {
-    label: 'Code Innovation Threshold (m)',
+    label: 'Code Innov Thr (m)',
     description:
       'Innovation threshold for the pseudorange alone. Empty: same as Innovation ' +
       'Threshold. 0: no pseudorange test.',
@@ -383,14 +383,14 @@ const OPTION_META_DEF = {
 
   // ── [slip_detection] ─────────────────────────────────────────
   'slip.threshold': {
-    label: 'Slip Threshold — LG (m)',
+    label: 'Slip LG (m)',
     description:
       'Geometry-free combination cycle slip detection threshold. 0 = disabled.',
     docsAnchor: '#slip-detection',
     modes: modes(MODE_SETS.RTK, MODE_SETS.PPP, MODE_SETS.PPP_RTK, MODE_SETS.VRS),
   },
   'slip.doppler': {
-    label: 'Slip Threshold — Doppler (cyc/s)',
+    label: 'Slip Doppler (cyc/s)',
     description:
       'Doppler-phase rate cycle slip detection threshold. 0 = disabled.',
     docsAnchor: '#slip-detection',
@@ -432,7 +432,7 @@ const OPTION_META_DEF = {
     modes: modes(MODE_SETS.RTK),
   },
   'kf.meas.semicodeless_code_factor': {
-    label: 'Semi-codeless Code Factor',
+    label: 'Semi-codeless',
     description:
       'Multiplies the code error of GPS semi-codeless P(Y) signals (C1W, C2W, ...). ' +
       '1 = off. Raise it, for example to 1.5, only when C2W is clearly noisier than C1C ' +

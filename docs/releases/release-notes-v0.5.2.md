@@ -79,6 +79,9 @@ conversions and the list of results that change.
   ([#267](https://github.com/h-shiono/mrtklib-docker-ui/issues/267)).
 - **AR Significance Level** defaults to 5 % instead of 0.1 %
   ([#267](https://github.com/h-shiono/mrtklib-docker-ui/issues/267)).
+- **The screens look and read alike**: the Tools forms, tabs, badges and empty views
+  follow one style, and the status bar shows Real-time values only while there are
+  any ([#204](https://github.com/h-shiono/mrtklib-docker-ui/issues/204)).
 - **Excl QZS Ref** is gone; it never had an effect
   ([#267](https://github.com/h-shiono/mrtklib-docker-ui/issues/267)).
 

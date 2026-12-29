@@ -198,18 +198,18 @@ describe('Fields added for #231 and #248', () => {
 
   it('sets the Doppler slip threshold', async () => {
     const { user, onConfigChange } = setup('kinematic', 'ar');
-    await user.clear(field('Slip Threshold — Doppler (cyc/s)'));
-    await user.type(field('Slip Threshold — Doppler (cyc/s)'), '5');
+    await user.clear(field('Slip Doppler (cyc/s)'));
+    await user.type(field('Slip Doppler (cyc/s)'), '5');
     expect(onConfigChange.mock.lastCall![0].slipDetection.doppler).toBe(5);
   });
 
   it('code innovation is empty until set, and for relative modes only', async () => {
     const { user, onConfigChange } = setup('kinematic', 'kf');
-    const code = field('Code Innovation Threshold (m)');
+    const code = field('Code Innov Thr (m)');
     expect(code.value).toBe('');
     await user.type(code, '0');
     expect(onConfigChange.mock.lastCall![0].rejection.codeInnovation).toBe(0);
-    expect(field('Semi-codeless Code Factor')).toBeDisabled();
+    expect(field('Semi-codeless')).toBeDisabled();
   });
 
   it.each([
@@ -218,7 +218,7 @@ describe('Fields added for #231 and #248', () => {
     ['ppp-rtk', 'est-stec', false],
   ] as const)('the semi-codeless factor in %s with %s: enabled %s', (mode, iono, enabled) => {
     setup(mode, 'kf', iono);
-    expect(field('Semi-codeless Code Factor').disabled).toBe(!enabled);
-    expect(field('Code Innovation Threshold (m)')).toBeDisabled();
+    expect(field('Semi-codeless').disabled).toBe(!enabled);
+    expect(field('Code Innov Thr (m)')).toBeDisabled();
   });
 });

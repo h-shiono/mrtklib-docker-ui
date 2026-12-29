@@ -21,8 +21,8 @@ the Quectel LG290P and the DATAGNSS MA-10P. What to check when you upgrade is in
   says what to connect for both receivers, and which preset setting to change.
 - RINEX Converter: receiver format **Quectel QGC (LG290P)** (#268).
 - Configuration: fields for the Doppler cycle slip threshold (#231), and for two
-  keys of MRTKLIB 0.7.19 (#248): **Code Innovation Threshold** (DGPS and RTK;
-  empty is not the same as 0) and **Semi-codeless Code Factor** (PPP). A value
+  keys of MRTKLIB 0.7.19 (#248): **Code Innov Thr** (DGPS and RTK;
+  empty is not the same as 0) and **Semi-codeless** (PPP). A value
   from an imported TOML now shows in the form.
 - Streams: a whole NTRIP path pasted into **Host** is split into the separate
   fields (#265, #270, contributed by @yasunorioi). A path with a user or a
@@ -42,6 +42,19 @@ the Quectel LG290P and the DATAGNSS MA-10P. What to check when you upgrade is in
 - **Satellite Ephemeris** offers only the values that match the correction
   source and changes with it (#267). MRTKLIB now refuses the other pairs. An
   existing configuration is corrected when it is read.
+- The same thing looks the same on every screen (#204):
+  - The status bar shows the Real-time solution only while there is one, and only
+    on the other screens.
+  - Post-processing says "No output yet" until the first run ends, instead of
+    "Waiting for output" next to "File not found". Every empty view uses the same
+    text style.
+  - Post-processing shows the quality of a run as a dot and a word, like
+    Real-time.
+  - Data Downloader, Time Converter and AI Settings use the form layout of the
+    other screens.
+  - Smaller fixes: checkboxes no longer look like radio buttons, the AR section
+    does not scroll sideways at 1280 px, and tabs, status badges and the
+    CLAS to RTCM3 Start button have one size.
 - The app and the documentation site show the MRTKLIB logo in the header and as
   the browser tab icon.
 - Development: the frontend states the Node.js versions it needs (#277,
