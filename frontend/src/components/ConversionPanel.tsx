@@ -172,6 +172,7 @@ const RECEIVER_FORMATS = [
   { value: 'rtcm3', label: 'RTCM 3' },
   { value: 'ubx', label: 'u-blox' },
   { value: 'sbf', label: 'Septentrio SBF' },
+  { value: 'qgc', label: 'Quectel QGC (LG290P)' },
   { value: 'nov', label: 'NovAtel' },
   { value: 'oem3', label: 'NovAtel OEM3' },
   { value: 'binex', label: 'BINEX' },

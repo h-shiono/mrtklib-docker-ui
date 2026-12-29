@@ -19,6 +19,7 @@ const SECTION_SEARCH: Record<string, string[]> = {
   streams: [
     'input streams', 'rover', 'base station', 'correction', 'output streams', 'log streams',
     'ntrip', 'tcp client', 'tcp server', 'serial', 'file', 'rtcm', 'ubx', 'sbf', 'binex',
+    'qgc', 'quectel', 'lg290p', 'dgs', 'datagnss', 'ma-10p',
     'rinex', 'clas l6', 'l6e', 'nmea', 'stream format', 'nmea request',
   ],
 

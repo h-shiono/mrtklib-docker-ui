@@ -210,8 +210,7 @@ From 0.7.19:
   `C8L`).
 - **New MRTKLIB keys without a form field:** `[rejection] code_innovation`
   and `[kalman_filter.measurement_error] semicodeless_code_factor`. A TOML
-  that sets them keeps them on export and in presets. The DATAGNSS DGS L6
-  input (`format = "dgs"`) is not offered in Real-time yet.
+  that sets them keeps them on export and in presets.
 
 From 0.7.18:
 
