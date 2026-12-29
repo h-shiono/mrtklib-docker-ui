@@ -19,6 +19,20 @@ describe('presetSelection', () => {
     }
   });
 
+  // The receiver sends the decoded ephemerides only when they change, so a
+  // program that connects later gets none of them for up to two hours.
+  it.each([
+    ['raw', ['GPSRawCA', 'GLORawCA', 'GALRawINAV', 'BDSRaw', 'QZSRawL1CA']],
+    ['madoca', ['GPSRawCA', 'GLORawCA', 'GALRawINAV', 'BDSRaw', 'QZSRawL1CA']],
+    ['clas', ['GPSRawCA', 'GALRawINAV', 'QZSRawL1CA']],
+    ['has', ['GPSRawCA', 'GALRawINAV']],
+    ['southpan', ['GPSRawCA', 'GALRawFNAV']],
+  ] as const)('outputs the raw navigation messages, which repeat, for %s', (id, raw) => {
+    for (const model of SEPTENTRIO_PRESETS.find((p) => p.id === id)!.models) {
+      expect(presetSelection(id, model).blocks, model).toEqual(expect.arrayContaining([...raw]));
+    }
+  });
+
   it('checks only blocks the model has, each once', () => {
     for (const preset of SEPTENTRIO_PRESETS) {
       for (const model of preset.models) {

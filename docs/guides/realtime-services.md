@@ -176,6 +176,8 @@ it.
       preset *BeiDou B2b*. The GEOs (C01–C04) must be tracked; the
       Monitor's sky plot shows them.
     - **Rover**: format **Septentrio SBF**. **Correction**: off.
+    - The first solution can take up to an hour: the receiver sends the
+      ephemeris the corrections refer to (BDSCNav1) only when it is updated.
     - Checked through the UI with real data.
 
     MRTKLIB: [Quick Start: BeiDou PPP-B2b](https://h-shiono.github.io/MRTKLIB/guide/quickstart-bds-b2b/),
