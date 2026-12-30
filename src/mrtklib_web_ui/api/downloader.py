@@ -285,7 +285,9 @@ async def download_igs_products(body: IgsProductRequest) -> dict[str, Any]:
 
     if body.product_type == "brdc":
         filename = f"BRDC00IGS_R_{body.year:04d}{body.doy:03d}0000_01D_MN.rnx.gz"
-        url = f"{base_url}/{gps_week}/{filename}"
+        # The merged broadcast file is under data/daily/YYYY/DDD/YYp/, not products/<week>/.
+        daily_url = "https://cddis.nasa.gov/archive/gnss/data/daily"
+        url = f"{daily_url}/{body.year:04d}/{body.doy:03d}/{body.year % 100:02d}p/{filename}"
     elif body.product_type == "sp3":
         ac = body.analysis_center.upper()[:3]
         filename = f"{ac}0OPSFIN_{body.year:04d}{body.doy:03d}0000_01D_15M_ORB.SP3.gz"
