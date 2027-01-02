@@ -16,7 +16,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_within, resolve_path
-from mrtklib_web_ui.services import download_jobs, gsi_sftp
+from mrtklib_web_ui.services import cors_networks, download_jobs, gsi_sftp
+from mrtklib_web_ui.services.cors_networks import STATION_ID, Archive, Listings
 from mrtklib_web_ui.services.credentials import (
     get_credential,
     get_credential_source,
@@ -109,6 +110,23 @@ def _add_history(entry: dict[str, Any]) -> None:
         del _download_history[drop]
 
 
+def _new_entry(dest: Path, url: str) -> dict[str, Any]:
+    """Add a file to the history, as downloading."""
+    entry: dict[str, Any] = {
+        "id": str(uuid.uuid4()),
+        "filename": dest.name,
+        "url": url,
+        "dest": str(dest),
+        "status": "downloading",
+        "size_bytes": 0,
+        "total_bytes": None,
+        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+        "error": None,
+    }
+    _add_history(entry)
+    return entry
+
+
 def _part_path(dest: Path) -> Path:
     """Temp name a download is written to, renamed to dest on success.
 
@@ -184,18 +202,7 @@ async def _download_file(
     If the task is cancelled, the status is cancelled and nothing is left.
     With overwrite, a file in dest is replaced once the new one is complete.
     """
-    entry = {
-        "id": str(uuid.uuid4()),
-        "filename": dest.name,
-        "url": url,
-        "dest": str(dest),
-        "status": "downloading",
-        "size_bytes": 0,
-        "total_bytes": None,
-        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
-        "error": None,
-    }
-    _add_history(entry)
+    entry = _new_entry(dest, url)
 
     # Stream to a .part file and rename on success, so a failed or partial
     # transfer never leaves a file that the "already exists" check would skip.
@@ -341,11 +348,15 @@ def _start_files(label: str, dest_dir: Path, remote: list[RemoteFile]) -> dict[s
     ])
 
 
+def _check_count(files: int, limit: int = MAX_FILES) -> None:
+    if files > limit:
+        raise HTTPException(400, f"{files} files are too many for one download (at most {limit})")
+
+
 def _start(
     label: str, dest_dir: Path, fetches: list[download_jobs.Fetch], close: download_jobs.Close | None = None,
 ) -> dict[str, Any]:
-    if len(fetches) > MAX_FILES:
-        raise HTTPException(400, f"{len(fetches)} files are too many for one download (at most {MAX_FILES})")
+    _check_count(len(fetches))
     return download_jobs.start(label, str(dest_dir), fetches, close).to_dict()
 
 
@@ -456,6 +467,76 @@ async def download_igs_products(body: IgsProductRequest) -> dict[str, Any]:
     return _start_files(f"IGS {body.product_type}", dest_dir, remote)
 
 
+# ── CORS networks ─────────────────────────────────────────────────────
+
+@router.get("/cors/networks")
+async def cors_network_list() -> list[dict[str, Any]]:
+    """The networks with a public archive (GEONET has its own endpoint)."""
+    return [
+        {"id": key, **network.model_dump(include={
+            "name", "region", "about", "terms", "notice", "first_year", "days_ago", "delay_s", "max_files",
+        })}
+        for key, network in cors_networks.networks().items()
+    ]
+
+
+@router.get("/cors/networks/{network}/stations")
+async def cors_station_list(network: str) -> list[cors_networks.Station]:
+    """Stations of a network, from its own published list."""
+    if network not in cors_networks.networks():
+        raise HTTPException(404, "Unknown network")
+    try:
+        return await cors_networks.stations(network)
+    except (httpx.HTTPError, ValueError) as e:
+        raise HTTPException(502, f"Could not read the station list: {_error_text(e)}") from e
+
+
+class CorsRequest(DayRange):
+    network: str
+    stations: list[Annotated[str, Field(pattern=STATION_ID)]] = Field(min_length=1, max_length=MAX_FILES)
+    navigation: bool = True
+    dest_dir: str
+
+
+@router.post("/cors")
+async def download_cors(body: CorsRequest) -> dict[str, Any]:
+    """Download daily observations of stations, and the broadcast ephemerides."""
+    network = cors_networks.networks().get(body.network)
+    if network is None:
+        raise HTTPException(404, "Unknown network")
+    dest_dir = _dest_dir(body.dest_dir)
+    stations = list(dict.fromkeys(body.stations))
+    days = body.each_day()
+    _check_count(len(days) * (len(stations) + body.navigation), network.max_files)
+    listings = Listings()
+    fetches: list[download_jobs.Fetch] = []
+    for day in days:
+        fetches += [partial(_archive_file, listings, network, day, dest_dir, station) for station in stations]
+        if body.navigation:
+            fetches.append(partial(_archive_file, listings, cors_networks.navigation(), day, dest_dir))
+    return _start(network.name, dest_dir, fetches)
+
+
+async def _archive_file(
+    listings: Listings, archive: Archive, day: date, dest_dir: Path, station: str = "",
+) -> dict[str, Any]:
+    """Fetch the file of a station and day, whatever its exact name. Returns history entry."""
+    url = archive.day_url(day)
+    try:
+        # One that is there is skipped without asking the archive
+        present = (p.name for p in dest_dir.iterdir()) if dest_dir.is_dir() else ()
+        name = archive.find(present, day, station)
+        if name is None:
+            name = await listings.find(archive, day, station)
+            await cors_networks.wait_turn(archive)
+    except (cors_networks.NotInArchive, httpx.HTTPError, OSError, ValueError) as e:
+        entry = _new_entry(dest_dir / f"{station or archive.name} {day}", f"{url}/")
+        missing = isinstance(e, cors_networks.NotInArchive)
+        entry.update(status="unavailable" if missing else "failed", error=_error_text(e))
+        return entry
+    return await _download_file(f"{url}/{name}", dest_dir / name, missing_codes=(404,))
+
+
 # ── GEONET ────────────────────────────────────────────────────────────
 
 class GsiCorsRequest(DayRange):
@@ -539,18 +620,7 @@ async def _geonet_file(
     fetch: Callable[[dict[str, Any]], Awaitable[None]],
 ) -> dict[str, Any]:
     """Run fetch, unless a file of present is in dest_dir. Returns history entry."""
-    entry: dict[str, Any] = {
-        "id": str(uuid.uuid4()),
-        "filename": names[0],
-        "url": f"sftp://{gsi_sftp.HOST}/data/",
-        "dest": str(dest_dir / names[0]),
-        "status": "downloading",
-        "size_bytes": 0,
-        "total_bytes": None,
-        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
-        "error": None,
-    }
-    _add_history(entry)
+    entry = _new_entry(dest_dir / names[0], f"sftp://{gsi_sftp.HOST}/data/")
     try:
         for name in present:
             path = dest_dir / name

@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Tools → Credentials: a page for the download accounts. Saved ones can be
   replaced or deleted, and those set in `.netrc` or environment variables are
   shown as in use (#298).
+- Tools → Download → CORS Stations: Centipede-RTK and IGS, next to GEONET. No
+  account is needed. Stations are found by ID or name, several at once, and the
+  broadcast ephemerides of the day can be added (#299).
 - Tools → Download (#298):
   - A range from a start day to an end day, each given as a date or as day of
     year, and for QZSS L6 with its session. The number of files is shown before

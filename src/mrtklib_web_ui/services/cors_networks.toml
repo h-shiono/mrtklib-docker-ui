@@ -1,0 +1,67 @@
+# CORS networks of the Data Downloader, read by services/cors_networks.py.
+#
+# base        directory with one {yyyy}/{ddd} directory for each day, over https,
+#             where the server lists the files as links
+# names       file names of a station and day, the preferred one first. `?` is any
+#             character, and the fields are
+#               {station}  station ID, 9 characters     {site}  first 4, lower case
+#               {yyyy} {yy} {ddd}  year and day of year
+# first_year  first year of the archive
+# days_ago    a day that is usually complete, the default in the form
+# about       page of the network
+# terms       its terms of use, and in notice what users must know of them
+# delay_s     seconds between two requests to the archive
+# max_files   files of one download
+#
+# Archives checked on 2027-01-02.
+
+[centipede]
+name = "Centipede-RTK"
+region = "France and other countries"
+about = "https://www.centipede-rtk.org/"
+base = "https://renag.resif.fr/pub/centipede_30s"
+first_year = 2022
+days_ago = 2
+# A base that came up during the day has a later start time than 0000
+names = ["{station}_[RS]_{yyyy}{ddd}????_01D_30S_MO.crx.gz"]
+stations = { url = "https://renag.resif.fr/pub/centipede_30s/info.csv", format = "centipede-csv" }
+# The service is for users who have read the terms
+terms = "https://www.centipede-rtk.org/terms-conditions"
+notice = """
+Read the terms before you download. Name Centipede-RTK as the source when you \
+publish. Offensive military and other harmful uses are forbidden, and so is \
+resale or redistribution that competes with Centipede-RTK."""
+# The server asks robots for 9 s (robots.txt, 2027-01-02). A download that a user
+# starts is not a robot, but a long one is the same load.
+delay_s = 9
+max_files = 100
+
+[igs]
+name = "IGS"
+region = "Worldwide, from the BKG archive"
+about = "https://igs.org/"
+base = "https://igs.bkg.bund.de/root_ftp/IGS/obs"
+first_year = 1992
+days_ago = 3
+names = [
+    "{station}_R_{yyyy}{ddd}????_01D_30S_MO.crx.gz",
+    "{station}_S_{yyyy}{ddd}????_01D_30S_MO.crx.gz",
+    # RINEX 2: all files of the older years, and some stations until now
+    "{site}{ddd}0.{yy}d.gz",
+    "{site}{ddd}0.{yy}d.Z",
+]
+stations = { url = "https://files.igs.org/pub/station/general/IGSNetworkWithFormer.json", format = "igs-json" }
+
+# Not a network: the broadcast ephemerides of all stations, one file a day.
+# Centipede-RTK has no navigation files, and some IGS stations have none.
+[navigation]
+name = "Broadcast ephemerides"
+base = "https://igs.bkg.bund.de/root_ftp/IGS/BRDC"
+names = [
+    "BRDC00IGS_R_{yyyy}{ddd}0000_01D_MN.rnx.gz",
+    "BRDC00WRD_R_{yyyy}{ddd}0000_01D_MN.rnx.gz",
+    "BRDC00WRD_S_{yyyy}{ddd}0000_01D_MN.rnx.gz",
+    # GPS only
+    "brdc{ddd}0.{yy}n.gz",
+    "brdc{ddd}0.{yy}n.Z",
+]

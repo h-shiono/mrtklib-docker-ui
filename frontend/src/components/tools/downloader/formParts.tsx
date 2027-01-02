@@ -113,21 +113,22 @@ export function CredentialsAlert({ account, onOpen }: { account: string; onOpen:
 }
 
 /** How many files the form asks for, and the button that starts it. */
-export function DownloadRow({ count, disabled, ...button }: {
+export function DownloadRow({ count, max = MAX_FILES, disabled, ...button }: {
   /** 0 or less if the end of the range is before its start. */
   count: number;
+  max?: number;
   request: DownloadRequest;
   run: RunDownload;
   disabled?: boolean;
 }) {
   const reversed = count < 1;
-  const tooMany = count > MAX_FILES;
+  const tooMany = count > max;
   return (
     <Group gap="sm" justify="space-between">
       <Text size="xs" c={reversed || tooMany ? 'var(--status-error)' : 'dimmed'}>
         {reversed
           ? 'The end is before the start'
-          : <>{count} file{count !== 1 ? 's' : ''} to download{tooMany && `, at most ${MAX_FILES} at once`}</>}
+          : <>{count} file{count !== 1 ? 's' : ''} to download{tooMany && `, at most ${max} at once`}</>}
       </Text>
       <DownloadButton {...button} disabled={disabled || reversed || tooMany} />
     </Group>

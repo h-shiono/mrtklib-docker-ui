@@ -6,6 +6,7 @@ import {
   PasswordInput,
   Select,
   Switch,
+  TagsInput,
   Text,
   Textarea,
   TextInput,
@@ -19,7 +20,7 @@ import { MaskedPathInput } from './MaskedPathInput';
 
 const LABELABLE = new Set<unknown>([
   Autocomplete, ConfigNumberInput, ConfigSelect, DateTimePicker, MaskedPathInput,
-  NumberInput, PasswordInput, Select, Switch, Textarea, TextInput,
+  NumberInput, PasswordInput, Select, Switch, TagsInput, Textarea, TextInput,
 ]);
 
 type Labelable = ReactElement<{ id?: string }>;

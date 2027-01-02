@@ -180,6 +180,19 @@ session: the cookie is `HttpOnly` and `SameSite=Strict`.
   and every stream port listen on all interfaces, and `MRTK_BIND` has no
   effect.
 
+## Hosts the Downloader connects to
+
+Only when you start a download, or open a network under CORS Stations (its
+station list). Accounts are sent to their own service only.
+
+| Source | Hosts |
+|---|---|
+| QZSS L6 | `sys.qzss.go.jp`, `l6msg.go.gnss.go.jp` |
+| IGS Products | `cddis.nasa.gov` and `urs.earthdata.nasa.gov` (with the Earthdata account), `files.igs.org` |
+| CORS: Centipede-RTK | `renag.resif.fr`, `igs.bkg.bund.de` (navigation data) |
+| CORS: GEONET | `terras.gsi.go.jp`, SFTP on port 22 (with the GSI account) |
+| CORS: IGS | `igs.bkg.bund.de`, `files.igs.org` |
+
 ## Upgrading from 0.4.x
 
 v0.5.0 changed the defaults above. [Upgrading to v0.5.0](upgrade.md#the-ui-answers-on-this-computer-only)
