@@ -2,22 +2,21 @@
 
 import asyncio
 import contextlib
-import ftplib
 import logging
-import threading
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
-from typing import Annotated, Any, BinaryIO, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_within, resolve_path
-from mrtklib_web_ui.services import download_jobs
+from mrtklib_web_ui.services import download_jobs, gsi_sftp
 from mrtklib_web_ui.services.credentials import (
     get_credential,
     get_credential_source,
@@ -25,6 +24,7 @@ from mrtklib_web_ui.services.credentials import (
     save_credential,
     delete_credential,
 )
+from mrtklib_web_ui.services.gsi_sftp import GeonetClient, StationDay
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -341,10 +341,12 @@ def _start_files(label: str, dest_dir: Path, remote: list[RemoteFile]) -> dict[s
     ])
 
 
-def _start(label: str, dest_dir: Path, fetches: list[download_jobs.Fetch]) -> dict[str, Any]:
+def _start(
+    label: str, dest_dir: Path, fetches: list[download_jobs.Fetch], close: download_jobs.Close | None = None,
+) -> dict[str, Any]:
     if len(fetches) > MAX_FILES:
         raise HTTPException(400, f"{len(fetches)} files are too many for one download (at most {MAX_FILES})")
-    return download_jobs.start(label, str(dest_dir), fetches).to_dict()
+    return download_jobs.start(label, str(dest_dir), fetches, close).to_dict()
 
 
 # ── QZSS downloads ──────────────────────────────────────────────────────
@@ -454,33 +456,94 @@ async def download_igs_products(body: IgsProductRequest) -> dict[str, Any]:
     return _start_files(f"IGS {body.product_type}", dest_dir, remote)
 
 
-# ── GSI CORS ────────────────────────────────────────────────────────────
+# ── GEONET ────────────────────────────────────────────────────────────
 
 class GsiCorsRequest(DayRange):
-    station: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
+    station: str = Field(pattern=r"^[A-Za-z0-9]{4}$")
     dest_dir: str = str(DOWNLOADS_DIR / "gsi")
 
 
 @router.post("/gsi/cors")
 async def download_gsi_cors(body: GsiCorsRequest) -> dict[str, Any]:
-    """Download GSI CORS data (requires GSI credentials)."""
-    dest = _dest_dir(body.dest_dir)
+    """Download GEONET observations and navigation data (requires GSI credentials)."""
+    dest_dir = _dest_dir(body.dest_dir)
     cred = get_credential("gsi")
     if not cred:
-        raise HTTPException(401, "GSI FTP credentials required")
-    return _start("GEONET", dest, [
-        partial(_gsi_station_day, cred, day, body.station, dest) for day in body.each_day()
-    ])
+        raise HTTPException(401, "GSI SFTP credentials required")
+    client = GeonetClient(*cred)
+    targets = [StationDay(body.station.upper(), day) for day in body.each_day()]
+    fetches = [partial(fetch, client, t, dest_dir) for t in targets for fetch in (_geonet_obs, _geonet_nav)]
+    return _start("GEONET", dest_dir, fetches, close=client.close)
 
 
-async def _gsi_station_day(cred: tuple[str, str], day: date, station: str, dest: Path) -> dict[str, Any]:
-    """Fetch one station-day. Returns history entry."""
-    name = f"{station}_{day:%Y%j}.obs"
-    entry = {
+async def _geonet_obs(client: GeonetClient, target: StationDay, dest_dir: Path) -> dict[str, Any]:
+    """Fetch the observation file, as it is in the archive. Returns history entry."""
+    async def fetch(entry: dict[str, Any]) -> None:
+        def progress(done: int, total: int) -> None:
+            entry["size_bytes"], entry["total_bytes"] = done, total
+
+        path = await client.obs_path(target)
+        dest = dest_dir / path.rsplit("/", 1)[1]
+        entry.update(filename=dest.name, url=f"sftp://{gsi_sftp.HOST}{path}", dest=str(dest))
+        part = _part_path(dest)
+        try:
+            await client.get(path, str(part), progress)
+            part.replace(dest)
+        finally:
+            _discard(part)
+        entry["size_bytes"] = dest.stat().st_size
+
+    return await _geonet_file(dest_dir, target.obs_names, target.obs_names, fetch)
+
+
+async def _geonet_nav(client: GeonetClient, target: StationDay, dest_dir: Path) -> dict[str, Any]:
+    """Fetch the navigation data, one file for each system. Returns history entry."""
+    async def fetch(entry: dict[str, Any]) -> None:
+        path = await client.nav_path(target)
+        name = path.rsplit("/", 1)[1]
+        entry.update(filename=name, url=f"sftp://{gsi_sftp.HOST}{path}", dest=str(dest_dir / name))
+        part = _part_path(dest_dir / name)
+        try:
+            await client.get(path, str(part), lambda done, total: None)
+            if not name.endswith(".tar.gz"):
+                entry["size_bytes"] = part.stat().st_size
+                part.replace(dest_dir / name)
+                return
+            files = await asyncio.to_thread(lambda: gsi_sftp.unpack_nav(part.read_bytes(), target))
+        finally:
+            _discard(part)
+        # GPS comes last: its file says that the others are there too
+        for nav_name, content in files.items():
+            nav_part = _part_path(dest_dir / nav_name)
+            try:
+                nav_part.write_bytes(content)
+                nav_part.replace(dest_dir / nav_name)
+            finally:
+                _discard(nav_part)
+        # Name what is there now: the archive itself is not kept
+        first, *others = reversed(files)
+        entry.update(
+            filename=", ".join([first, *(Path(other).suffix for other in others)]),
+            dest=str(dest_dir / first),
+            size_bytes=sum(map(len, files.values())),
+        )
+
+    gps = f"{target.stem}.{target.day:%y}n"
+    return await _geonet_file(dest_dir, target.nav_names, (gps, f"{gps}.gz"), fetch)
+
+
+async def _geonet_file(
+    dest_dir: Path,
+    names: tuple[str, ...],
+    present: tuple[str, ...],
+    fetch: Callable[[dict[str, Any]], Awaitable[None]],
+) -> dict[str, Any]:
+    """Run fetch, unless a file of present is in dest_dir. Returns history entry."""
+    entry: dict[str, Any] = {
         "id": str(uuid.uuid4()),
-        "filename": name,
-        "url": f"ftp://terras.gsi.go.jp/data/GPS_1sec/{day.year}/{day:%j}/{station}/",
-        "dest": str(dest / name),
+        "filename": names[0],
+        "url": f"sftp://{gsi_sftp.HOST}/data/",
+        "dest": str(dest_dir / names[0]),
         "status": "downloading",
         "size_bytes": 0,
         "total_bytes": None,
@@ -488,68 +551,21 @@ async def _gsi_station_day(cred: tuple[str, str], day: date, station: str, dest:
         "error": None,
     }
     _add_history(entry)
-
-    stop = threading.Event()
     try:
-        # ftplib blocks: run it in a worker thread so the event loop (RT and
-        # relay WebSockets included) keeps going during the transfer.
-        entry["size_bytes"] = await asyncio.to_thread(
-            _gsi_fetch_station_day, cred, day, station, dest, stop
-        )
+        for name in present:
+            path = dest_dir / name
+            if path.exists() and path.stat().st_size > 0:
+                entry.update(filename=name, dest=str(path), status="skipped", size_bytes=path.stat().st_size)
+                return entry
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        await fetch(entry)
         entry["status"] = "completed"
     except asyncio.CancelledError:
-        # The thread cannot be interrupted: it ends at its next block of data
-        stop.set()
-        entry["status"] = "cancelled"
+        entry.update(status="cancelled", size_bytes=0)
         raise
+    except gsi_sftp.NotAvailable as e:
+        entry.update(status="unavailable", error=str(e))
     except Exception as e:
-        entry["status"] = "failed"
-        entry["error"] = _error_text(e)
-        logger.warning(f"GSI CORS download failed: {e}")
-
+        entry.update(status="failed", size_bytes=0, error=_error_text(e))
+        logger.warning(f"GEONET download failed {entry['filename']}: {entry['error']}")
     return entry
-
-
-GSI_FTP_HOST = "terras.gsi.go.jp"
-GSI_FTP_TIMEOUT = 60.0  # seconds per blocking socket operation
-
-
-def _gsi_fetch_station_day(
-    cred: tuple[str, str], day: date, station: str, dest: Path, stop: threading.Event,
-) -> int:
-    """Fetch one station-day directory from GSI FTP into dest (blocking).
-
-    Returns the total size of this station-day's files in dest (fetched now
-    or already present), not of everything else in the directory. Setting stop
-    ends it, without a partial file.
-    """
-    def check_stop() -> None:
-        if stop.is_set():
-            raise InterruptedError("Download cancelled")
-
-    dest.mkdir(parents=True, exist_ok=True)
-    total = 0
-    with ftplib.FTP(GSI_FTP_HOST, timeout=GSI_FTP_TIMEOUT) as ftp:
-        ftp.login(cred[0], cred[1])
-        ftp.cwd(f"/data/GPS_1sec/{day.year}/{day:%j}/{station}")
-        for fname in ftp.nlst():
-            check_stop()
-            # Names come from the remote server; never let them leave dest
-            if "/" in fname or "\\" in fname or fname.startswith("."):
-                continue
-            local_path = dest / fname
-            if not (local_path.exists() and local_path.stat().st_size > 0):
-                part = _part_path(local_path)
-                try:
-                    with part.open("wb") as f:
-                        def write(block: bytes, out: BinaryIO = f) -> None:
-                            check_stop()
-                            out.write(block)
-
-                        ftp.retrbinary(f"RETR {fname}", write)
-                    part.replace(local_path)
-                except BaseException:
-                    _discard(part)
-                    raise
-            total += local_path.stat().st_size
-    return total

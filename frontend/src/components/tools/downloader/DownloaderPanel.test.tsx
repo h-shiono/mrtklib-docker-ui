@@ -106,15 +106,23 @@ describe('DownloaderPanel forms', () => {
   it('has days without sessions for the other sources', async () => {
     renderPanel('cors');
     expect(form('cors').queryByLabelText('Start session')).toBeNull();
-    change('cors', 'Station (4 digits)', '0200');
+    change('cors', 'Station (4 characters)', '0200');
     change('cors', 'Start date', '2026/12/16');
     expect(form('cors').getByLabelText('End day of year')).toHaveValue('DoY 350');
     change('cors', 'End day of year', '352');
-    expect(form('cors').getByText('3 station days to download')).toBeInTheDocument();
+    expect(form('cors').getByText('6 files to download')).toBeInTheDocument();
     await start('cors');
     expect(posts[0].body).toEqual({
       start: '2026-12-16', end: '2026-12-18', station: '0200', dest_dir: '/workspace/downloads/gsi',
     });
+  });
+
+  it.each([['Start date', '1994/03/21'], ['Start year', '1994']])('reaches the first GEONET year by %s', async (label, value) => {
+    renderPanel('cors');
+    change('cors', 'Station (4 characters)', '0200');
+    change('cors', label, value);
+    await start('cors');
+    expect(posts[0].body.start).toMatch(/^1994-/);
   });
 
   it('does not start with the end before the start', () => {
@@ -152,13 +160,13 @@ describe('DownloaderPanel forms', () => {
 
   it('keeps what was entered while another source or tool is open', () => {
     const panel = renderPanel('cors');
-    fireEvent.change(form('cors').getByLabelText('Station (4 digits)'), { target: { value: '0200' } });
+    fireEvent.change(form('cors').getByLabelText('Station (4 characters)'), { target: { value: '0200' } });
     panel.show('igs');
     expect(screen.getByTestId('download-form-cors')).not.toBeVisible();
     panel.show(null);
     panel.show('cors');
     expect(screen.getByTestId('download-form-cors')).toBeVisible();
-    expect(form('cors').getByLabelText('Station (4 digits)')).toHaveValue('0200');
+    expect(form('cors').getByLabelText('Station (4 characters)')).toHaveValue('0200');
   });
 
   it('links to Credentials only from a source whose account is missing', () => {

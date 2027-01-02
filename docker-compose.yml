@@ -32,6 +32,9 @@ services:
       - MRTK_AUTH_TOKEN=${MRTK_AUTH_TOKEN:-}
       - EARTHDATA_USER=${EARTHDATA_USER:-}
       - EARTHDATA_PASSWORD=${EARTHDATA_PASSWORD:-}
+      - GSI_FTP_USER=${GSI_FTP_USER:-}
+      - GSI_FTP_PASSWORD=${GSI_FTP_PASSWORD:-}
+      # The names up to v0.5.3, used if the two above are not both set
       - GSI_USER=${GSI_USER:-}
       - GSI_PASSWORD=${GSI_PASSWORD:-}
     # devices:

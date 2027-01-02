@@ -6,7 +6,13 @@ import type { CredentialStatus } from './api';
 import { CredentialsAlert, RangeRows, DestinationRow, DownloadRow, type RunDownload } from './formParts';
 import { countDays, singleDay } from './range';
 
-const DEFAULT_DAYS_AGO = 1;
+// The daily file of a day is made at about 19:20 UTC of the next day
+const DEFAULT_DAYS_AGO = 2;
+
+// Observations and navigation data
+const FILES_PER_DAY = 2;
+
+const FIRST_YEAR = 1994;
 
 /** Reference stations. GEONET is the only network until #299. */
 export function CorsForm({ run, credential, onOpenCredentials }: {
@@ -22,7 +28,7 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
     <Stack gap="sm">
       <Stack gap={6}>
         <SectionHeader title="GEONET (GSI, Japan)" />
-        <FormRow label="Station (4 digits)">
+        <FormRow label="Station (4 characters)">
           <TextInput
             placeholder="e.g. 0200"
             value={station}
@@ -30,17 +36,16 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
             maxLength={4}
           />
         </FormRow>
-        <RangeRows value={range} minYear={2000} onChange={setRange} />
+        <RangeRows value={range} minYear={FIRST_YEAR} onChange={setRange} />
         <DestinationRow value={destDir} onChange={setDestDir} />
       </Stack>
 
       {credential?.configured === false && (
-        <CredentialsAlert account="a GSI account" onOpen={onOpenCredentials} />
+        <CredentialsAlert account="a GSI SFTP account" onOpen={onOpenCredentials} />
       )}
 
       <DownloadRow
-        count={countDays(range)}
-        unit="station day"
+        count={countDays(range) * FILES_PER_DAY}
         run={run}
         disabled={!credential?.configured || station.length < 4}
         request={{ path: '/gsi/cors', body: { start: range.start.day, end: range.end.day, station, dest_dir: destDir } }}

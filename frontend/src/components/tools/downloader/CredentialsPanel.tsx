@@ -7,7 +7,7 @@ import { StatusBadge } from '../../common/StatusBadge';
 import { API_BASE, errorDetail, type CredentialsMap, type CredentialService, type CredentialStatus } from './api';
 
 const SERVICES: { id: CredentialService; name: string; usedBy: string; env: string }[] = [
-  { id: 'gsi', name: 'GSI (GEONET)', usedBy: 'CORS Stations', env: 'GSI_USER' },
+  { id: 'gsi', name: 'GSI SFTP (GEONET)', usedBy: 'CORS Stations', env: 'GSI_FTP_USER' },
   { id: 'earthdata', name: 'NASA Earthdata', usedBy: 'IGS Products', env: 'EARTHDATA_USER' },
 ];
 

@@ -14,7 +14,8 @@ def cred_file(tmp_path, monkeypatch):
     path = tmp_path / ".credentials.toml"
     monkeypatch.setattr(credentials, "CRED_FILE", path)
     monkeypatch.setattr(credentials, "_read_netrc", lambda service: None)
-    for env in ("EARTHDATA_USER", "EARTHDATA_PASSWORD", "GSI_USER", "GSI_PASSWORD"):
+    for env in ("EARTHDATA_USER", "EARTHDATA_PASSWORD", "GSI_USER", "GSI_PASSWORD",
+                "GSI_FTP_USER", "GSI_FTP_PASSWORD"):
         monkeypatch.delenv(env, raising=False)
     return path
 
@@ -98,3 +99,14 @@ def test_an_overridden_stored_credential_is_still_reported(cred_file, monkeypatc
     assert credentials.has_stored_credential("gsi")
     credentials.delete_credential("gsi")
     assert not credentials.has_stored_credential("gsi")
+
+
+def test_gsi_variables_have_an_old_and_a_new_name(cred_file, monkeypatch):
+    monkeypatch.setenv("GSI_USER", "old")
+    monkeypatch.setenv("GSI_PASSWORD", "pw")
+    assert credentials.get_credential("gsi") == ("old", "pw")
+    monkeypatch.setenv("GSI_FTP_USER", "new")
+    assert credentials.get_credential("gsi") == ("old", "pw")  # not half of each
+    monkeypatch.setenv("GSI_FTP_PASSWORD", "pw2")
+    assert credentials.get_credential("gsi") == ("new", "pw2")
+    assert credentials.get_credential_source("gsi") == "env"

@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # ended. It raises only when the job is cancelled.
 Fetch = Callable[[], Awaitable[dict[str, Any]]]
 
+# Ends what the files of a job share, such as a connection
+Close = Callable[[], Awaitable[None]]
+
 # Finished jobs kept for a page that asks late
 MAX_FINISHED = 20
 
@@ -62,9 +65,13 @@ class DownloadJob:
 _jobs: dict[str, DownloadJob] = {}  # oldest first
 
 
-async def _run(job: DownloadJob, fetches: Sequence[Fetch]) -> None:
-    for fetch in fetches:
-        job.record(await fetch())
+async def _run(job: DownloadJob, fetches: Sequence[Fetch], close: Close | None) -> None:
+    try:
+        for fetch in fetches:
+            job.record(await fetch())
+    finally:
+        if close:
+            await close()
 
 
 def _finish(job: DownloadJob, task: asyncio.Task[None]) -> None:
@@ -82,11 +89,11 @@ def _finish(job: DownloadJob, task: asyncio.Task[None]) -> None:
         del _jobs[job_id]
 
 
-def start(label: str, dest_dir: str, fetches: Sequence[Fetch]) -> DownloadJob:
+def start(label: str, dest_dir: str, fetches: Sequence[Fetch], close: Close | None = None) -> DownloadJob:
     """Start fetching in the background."""
     job = DownloadJob(label, dest_dir, len(fetches))
     _jobs[job.id] = job
-    job.task = asyncio.create_task(_run(job, fetches))
+    job.task = asyncio.create_task(_run(job, fetches, close))
     job.task.add_done_callback(lambda task: _finish(job, task))
     return job
 
