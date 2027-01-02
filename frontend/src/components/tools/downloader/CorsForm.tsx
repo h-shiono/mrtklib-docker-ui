@@ -1,96 +1,111 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Anchor, Checkbox, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Checkbox, Select, Stack, Text } from '@mantine/core';
 import { FormRow } from '../../common/FormRow';
 import { SectionHeader } from '../../common/SectionHeader';
-import { fetchNetworks, fetchStations, MAX_FILES, type CorsNetwork, type CorsStation, type CredentialStatus } from './api';
+import { fetchNetworks, fetchStations, type CorsNetwork, type CorsStation, type CredentialsMap } from './api';
 import { CredentialsAlert, RangeRows, DestinationRow, DownloadRow, type RunDownload } from './formParts';
 import { countDays, singleDay, type DownloadRange } from './range';
 import { StationsInput } from './StationsInput';
 
-/** GSI's network has its own backend: SFTP with an account, and no station list. */
-const GEONET: CorsNetwork = {
-  id: 'geonet',
-  name: 'GEONET',
-  region: 'Japan, from GSI',
-  about: 'https://terras.gsi.go.jp/',
-  first_year: 1994,
-  // The daily file of a day is made at about 19:20 UTC of the next day
-  days_ago: 2,
-  terms: null,
-  notice: null,
-  delay_s: 0,
-  max_files: MAX_FILES,
-};
+const DEFAULT_NETWORK = 'geonet';
+
+const ACCOUNTS = { gsi: 'a GSI SFTP account' };
 
 interface FormValues {
   range: DownloadRange;
   destDir: string;
-  /** GEONET */
-  station: string;
-  /** The other networks */
   stations: string[];
   navigation: boolean;
 }
 
 const initialValues = ({ id, days_ago }: CorsNetwork): FormValues => ({
   range: singleDay(days_ago),
-  destDir: id === GEONET.id ? '/workspace/downloads/gsi' : `/workspace/downloads/cors/${id}`,
-  station: '',
+  destDir: `/workspace/downloads/cors/${id}`,
   stations: [],
   navigation: true,
 });
 
+/** As NetworkInfo.files_per_day in services/cors_networks.py. */
+function filesPerDay(network: CorsNetwork, stations: number, navigation: boolean): number {
+  if (!navigation) return stations;
+  return network.station_navigation ? stations * 2 : stations + 1;
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function useNetworks() {
+  const [networks, setNetworks] = useState<CorsNetwork[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    fetchNetworks()
+      .then((found) => {
+        setNetworks(found.sort((a, b) => a.name.localeCompare(b.name)));
+        setError(null);
+      })
+      .catch((e) => setError(errorText(e)));
+  }, []);
+  useEffect(load, [load]);
+  return { networks, error, retry: load };
+}
+
 type StationList = { stations: CorsStation[] } | { error: string };
 
 /** The station lists of the networks opened so far, each read once. */
-function useStationLists(network: string) {
+function useStationLists() {
   const [lists, setLists] = useState<Record<string, StationList>>({});
-  const load = useCallback((id: string) => fetchStations(id)
-    .then((stations): StationList => ({ stations }))
-    .catch((e): StationList => ({ error: e instanceof Error ? e.message : String(e) }))
-    .then((list) => setLists((all) => ({ ...all, [id]: list }))), []);
-  const loaded = network in lists;
-  useEffect(() => {
-    if (network !== GEONET.id && !loaded) load(network);
-  }, [network, loaded, load]);
-  const list = lists[network];
-  return {
-    stations: list && 'stations' in list ? list.stations : null,
-    error: list && 'error' in list ? list.error : null,
-    retry: () => { load(network); },
-  };
+  const load = useCallback((id: string) => {
+    fetchStations(id)
+      .then((stations): StationList => ({ stations }))
+      .catch((e): StationList => ({ error: errorText(e) }))
+      .then((list) => setLists((all) => ({ ...all, [id]: list })));
+  }, []);
+  return { lists, load };
 }
 
 /** Reference stations: observations of one network at a time. What was entered
  *  for a network stays while another one is open. */
-export function CorsForm({ run, credential, onOpenCredentials }: {
+export function CorsForm({ run, shown, credentials, onOpenCredentials }: {
   run: RunDownload;
-  /** Of GSI */
-  credential: CredentialStatus | undefined;
+  /** The form stays mounted while another one is open. */
+  shown: boolean;
+  credentials: CredentialsMap | null;
   onOpenCredentials: () => void;
 }) {
-  const [networks, setNetworks] = useState([GEONET]);
-  const [selected, setSelected] = useState(GEONET.id);
+  const { networks, error, retry } = useNetworks();
+  const [selected, setSelected] = useState(DEFAULT_NETWORK);
   const [values, setValues] = useState<Record<string, FormValues>>({});
-  const { stations, error, retry } = useStationLists(selected);
+  const { lists, load } = useStationLists();
 
-  const loadNetworks = useCallback(() => {
-    fetchNetworks()
-      .then((found) => setNetworks([GEONET, ...found].sort((a, b) => a.name.localeCompare(b.name))))
-      .catch(() => {}); // asked again when the list is opened
-  }, []);
-  useEffect(loadNetworks, [loadNetworks]);
+  const network = networks?.find((n) => n.id === selected) ?? networks?.[0];
+  const networkId = network?.id;
+  const loaded = networkId !== undefined && networkId in lists;
+  // Reading the list connects to the network's own server: only for one in use
+  useEffect(() => {
+    if (shown && networkId !== undefined && !loaded) load(networkId);
+  }, [shown, networkId, loaded, load]);
 
-  const network = networks.find((n) => n.id === selected) ?? GEONET;
-  const isGeonet = network.id === GEONET.id;
+  if (!network) {
+    return (
+      <Stack gap={6}>
+        <SectionHeader title="Daily observations, 30 s" />
+        <Text size="xs" c="dimmed">
+          {error ? (
+            <>
+              Could not read the networks: {error}.{' '}
+              <Anchor component="button" type="button" size="xs" onClick={retry}>Try again</Anchor>
+            </>
+          ) : 'Reading the networks…'}
+        </Text>
+      </Stack>
+    );
+  }
+
+  const list = lists[network.id];
   const form = values[network.id] ?? initialValues(network);
   const change = (patch: Partial<FormValues>) =>
     setValues((all) => ({ ...all, [network.id]: { ...(all[network.id] ?? initialValues(network)), ...patch } }));
-
-  const { range } = form;
-  const body = { start: range.start.day, end: range.end.day, dest_dir: form.destDir };
-  // GEONET: observations and navigation data. Before a station is chosen, count one.
-  const filesPerDay = isGeonet ? 2 : Math.max(form.stations.length, 1) + (form.navigation ? 1 : 0);
+  const { range, stations, navigation } = form;
+  const credential = network.account ? credentials?.[network.account] : undefined;
 
   return (
     <Stack gap="sm">
@@ -98,11 +113,10 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
         <SectionHeader title="Daily observations, 30 s" />
         <FormRow label="Network">
           <Select
-            data={networks.map((n) => ({ value: n.id, label: n.name }))}
+            data={networks!.map((n) => ({ value: n.id, label: n.name }))}
             value={network.id}
             allowDeselect={false}
-            onChange={(id) => setSelected(id ?? GEONET.id)}
-            onDropdownOpen={() => { if (networks.length === 1) loadNetworks(); }}
+            onChange={(id) => setSelected(id ?? network.id)}
           />
         </FormRow>
         <FormRow label="">
@@ -115,57 +129,46 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
             {network.delay_s > 0 && <> The archive is asked for one file every {network.delay_s} s.</>}
           </Text>
         </FormRow>
-        {isGeonet ? (
-          <FormRow label="Station (4 characters)">
-            <TextInput
-              placeholder="e.g. 0200"
-              value={form.station}
-              onChange={(e) => change({ station: e.currentTarget.value })}
-              maxLength={4}
-            />
-          </FormRow>
-        ) : (
-          <StationsInput
-            key={network.id}
-            stations={stations}
-            error={error}
-            onRetry={retry}
-            value={form.stations}
-            onChange={(ids) => change({ stations: ids })}
-          />
-        )}
+        <StationsInput
+          key={network.id}
+          idLength={network.id_length}
+          stations={list && 'stations' in list ? list.stations : null}
+          error={list && 'error' in list ? list.error : null}
+          onRetry={() => load(network.id)}
+          value={stations}
+          onChange={(ids) => change({ stations: ids })}
+        />
         <RangeRows value={range} minYear={network.first_year} onChange={(r) => change({ range: r })} />
-        {!isGeonet && (
-          <FormRow label="Navigation data">
-            <Checkbox
-              size="xs"
-              label="Broadcast ephemerides of the day, from BKG"
-              checked={form.navigation}
-              onChange={(e) => change({ navigation: e.currentTarget.checked })}
-            />
-          </FormRow>
-        )}
+        <FormRow label="Navigation data">
+          <Checkbox
+            size="xs"
+            label={network.station_navigation
+              ? 'Broadcast ephemerides from each station'
+              : 'Broadcast ephemerides of the day, from BKG'}
+            checked={navigation}
+            onChange={(e) => change({ navigation: e.currentTarget.checked })}
+          />
+        </FormRow>
         <DestinationRow value={form.destDir} onChange={(destDir) => change({ destDir })} />
       </Stack>
 
-      {isGeonet && credential?.configured === false && (
-        <CredentialsAlert account="a GSI SFTP account" onOpen={onOpenCredentials} />
+      {network.account && credential?.configured === false && (
+        <CredentialsAlert account={ACCOUNTS[network.account]} onOpen={onOpenCredentials} />
       )}
 
       <DownloadRow
-        count={countDays(range) * filesPerDay}
+        // Before a station is chosen, count one
+        count={countDays(range) * filesPerDay(network, Math.max(stations.length, 1), navigation)}
         max={network.max_files}
         run={run}
-        {...(isGeonet ? {
-          disabled: !credential?.configured || form.station.length < 4,
-          request: { path: '/gsi/cors', body: { ...body, station: form.station } },
-        } : {
-          disabled: form.stations.length === 0,
-          request: {
-            path: '/cors',
-            body: { ...body, network: network.id, stations: form.stations, navigation: form.navigation },
+        disabled={stations.length === 0 || (network.account !== null && !credential?.configured)}
+        request={{
+          path: '/cors',
+          body: {
+            network: network.id, stations, navigation,
+            start: range.start.day, end: range.end.day, dest_dir: form.destDir,
           },
-        })}
+        }}
       />
     </Stack>
   );

@@ -9,7 +9,8 @@ const SHOWN_OPTIONS = 50;
 
 /** Stations of a network, found by ID or name. An ID can also be typed in full,
  *  so a list that could not be read does not stop a download. */
-export function StationsInput({ stations, error, onRetry, value, onChange }: {
+export function StationsInput({ idLength, stations, error, onRetry, value, onChange }: {
+  idLength: number;
   /** `null` while the list is being read, or if that failed. */
   stations: CorsStation[] | null;
   error: string | null;
@@ -30,7 +31,7 @@ export function StationsInput({ stations, error, onRetry, value, onChange }: {
       .map((s): ComboboxParsedItem => ({ value: s.id, label: s.id }));
 
   const handleChange = (tags: string[]) => {
-    const resolved = tags.map((tag) => (value.includes(tag) ? tag : resolveStation(list, tag)));
+    const resolved = tags.map((tag) => (value.includes(tag) ? tag : resolveStation(list, tag, idLength)));
     setUnknown(tags.find((_, i) => resolved[i] === null) ?? null);
     onChange([...new Set(resolved.filter((id) => id !== null))]);
   };
@@ -38,9 +39,9 @@ export function StationsInput({ stations, error, onRetry, value, onChange }: {
   const loading = !stations && !error;
   let note = null;
   if (unknown && loading) {
-    note = <>{`The station list is still being read. Enter all 9 characters, or search "${unknown}" again in a moment.`}</>;
+    note = <>{`The station list is still being read. Enter all ${idLength} characters, or search "${unknown}" again in a moment.`}</>;
   } else if (unknown) {
-    note = <>{`"${unknown}" is not one station. Choose it from the list or enter all 9 characters.`}</>;
+    note = <>{`"${unknown}" is not one station. Choose it from the list or enter all ${idLength} characters.`}</>;
   } else if (error) {
     note = (
       <>
@@ -69,7 +70,9 @@ export function StationsInput({ stations, error, onRetry, value, onChange }: {
         renderOption={({ option }) => (
           <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
             <Text span size="xs" style={{ fontFamily: MONO }}>{option.value}</Text>
-            <Text span size="xs" opacity={0.7} truncate style={{ minWidth: 0 }}>{byId.get(option.value)?.name}</Text>
+            <Text span size="xs" opacity={0.7} truncate style={{ minWidth: 0 }}>
+              {[byId.get(option.value)?.name, byId.get(option.value)?.detail].filter(Boolean).join('  ')}
+            </Text>
           </Group>
         )}
         clearable

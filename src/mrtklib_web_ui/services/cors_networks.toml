@@ -1,17 +1,26 @@
 # CORS networks of the Data Downloader, read by services/cors_networks.py.
 #
-# base        directory with one {yyyy}/{ddd} directory for each day, over https,
-#             where the server lists the files as links
+# base        directory with one {yyyy}/{ddd} directory for each day. Over https the
+#             server lists the files as links. Over sftp, only GSI's server is
+#             known (services/gsi_sftp.py has its host key).
 # names       file names of a station and day, the preferred one first. `?` is any
-#             character, and the fields are
-#               {station}  station ID, 9 characters     {site}  first 4, lower case
+#             character (https only), and the fields are
+#               {station}  station ID     {site}  its first 4 characters, lower case
 #               {yyyy} {yy} {ddd}  year and day of year
+# id_length   characters of a station ID
 # first_year  first year of the archive
 # days_ago    a day that is usually complete, the default in the form
 # about       page of the network
 # terms       its terms of use, and in notice what users must know of them
 # delay_s     seconds between two requests to the archive
 # max_files   files of one download
+#
+# sftp only:
+# directories       directories between base and {yyyy}, each with a part of the
+#                   archive; the first one that has the station is taken
+# navigation_names  navigation file of a station, from the same directory. Networks
+#                   without it get the merged file of [navigation].
+# account           the account needed (services/credentials.py)
 #
 # Archives checked on 2027-01-02.
 
@@ -35,6 +44,31 @@ resale or redistribution that competes with Centipede-RTK."""
 # starts is not a robot, but a long one is the same load.
 delay_s = 9
 max_files = 100
+
+[geonet]
+name = "GEONET"
+region = "Japan, from GSI"
+about = "https://terras.gsi.go.jp/"
+terms = "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html"
+notice = "Name GSI as the source when you publish, and say so if you processed the data."
+base = "sftp://terras.gsi.go.jp/data"
+account = "gsi"
+first_year = 1994
+# The daily file of a day is made at about 19:20 UTC of the next day
+days_ago = 2
+id_length = 4
+# They overlap. Seen on 2027-01-02:
+#   GRJE_4.01  2024/247 -
+#   GRJE_3.02  2016/306 - 2024/246
+#   GRJE_2.12  2012/194 - 2017/058
+#   GR_2.11    2012/195 - 2016/305
+#   G_2.11     1994/080 - (few stations in the last years)
+directories = ["GRJE_4.01", "GRJE_3.02", "GRJE_2.12", "GR_2.11", "G_2.11"]
+# Hatanaka-compressed, or plain RINEX (GRJE_2.12)
+names = ["{station}{ddd}0.{yy}d.gz", "{station}{ddd}0.{yy}o.gz"]
+# All systems in one archive, or GPS only (G_2.11)
+navigation_names = ["{station}{ddd}0.{yy}N.tar.gz", "{station}{ddd}0.{yy}n.gz"]
+stations = { url = "https://terras.gsi.go.jp/observation_code.php", format = "gsi-html" }
 
 [igs]
 name = "IGS"

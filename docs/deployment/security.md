@@ -190,7 +190,7 @@ station list). Accounts are sent to their own service only.
 | QZSS L6 | `sys.qzss.go.jp`, `l6msg.go.gnss.go.jp` |
 | IGS Products | `cddis.nasa.gov` and `urs.earthdata.nasa.gov` (with the Earthdata account), `files.igs.org` |
 | CORS: Centipede-RTK | `renag.resif.fr`, `igs.bkg.bund.de` (navigation data) |
-| CORS: GEONET | `terras.gsi.go.jp`, SFTP on port 22 (with the GSI account) |
+| CORS: GEONET | `terras.gsi.go.jp`: HTTPS (station list, without the account), SFTP on port 22 (with the GSI account) |
 | CORS: IGS | `igs.bkg.bund.de`, `files.igs.org` |
 
 ## Upgrading from 0.4.x

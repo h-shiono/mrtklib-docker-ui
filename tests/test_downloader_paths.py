@@ -41,11 +41,11 @@ def test_dest_dir_outside_workspace_rejected(client, dest_dir):
     assert client.post("/api/downloader/qzss/clas", json=body).status_code == 403
     assert client.post("/api/downloader/qzss/madoca", json=body).status_code == 403
     assert client.post("/api/downloader/igs/products", json=body).status_code == 403
-    assert client.post("/api/downloader/gsi/cors", json={**body, "station": "0001"}).status_code == 403
+    assert client.post("/api/downloader/cors", json={**body, "network": "geonet", "stations": ["0001"]}).status_code == 403
 
 
 @pytest.mark.parametrize("path, body", [
-    ("/api/downloader/gsi/cors", {"station": "../../etc"}),
+    ("/api/downloader/cors", {"network": "geonet", "stations": ["../../etc"], "dest_dir": "/workspace/x"}),
     ("/api/downloader/qzss/clas", {"start_session": "../x"}),
     ("/api/downloader/qzss/madoca", {"prn": "../../x"}),
     ("/api/downloader/igs/products", {"product_type": "sp3", "analysis_center": "../"}),

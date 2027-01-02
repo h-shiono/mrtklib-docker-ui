@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_within, resolve_path
 from mrtklib_web_ui.services import cors_networks, download_jobs, gsi_sftp
-from mrtklib_web_ui.services.cors_networks import STATION_ID, Archive, Listings
+from mrtklib_web_ui.services.cors_networks import Archive, Listings, SftpNetwork
 from mrtklib_web_ui.services.credentials import (
     get_credential,
     get_credential_source,
@@ -471,11 +471,16 @@ async def download_igs_products(body: IgsProductRequest) -> dict[str, Any]:
 
 @router.get("/cors/networks")
 async def cors_network_list() -> list[dict[str, Any]]:
-    """The networks with a public archive (GEONET has its own endpoint)."""
+    """The CORS networks, as the form needs them."""
     return [
-        {"id": key, **network.model_dump(include={
-            "name", "region", "about", "terms", "notice", "first_year", "days_ago", "delay_s", "max_files",
-        })}
+        {
+            "id": key,
+            "station_navigation": bool(network.navigation_names),
+            **network.model_dump(include={
+                "name", "region", "about", "terms", "notice", "first_year", "days_ago", "delay_s", "max_files",
+                "id_length", "account",
+            }),
+        }
         for key, network in cors_networks.networks().items()
     ]
 
@@ -493,21 +498,26 @@ async def cors_station_list(network: str) -> list[cors_networks.Station]:
 
 class CorsRequest(DayRange):
     network: str
-    stations: list[Annotated[str, Field(pattern=STATION_ID)]] = Field(min_length=1, max_length=MAX_FILES)
+    stations: list[str] = Field(min_length=1, max_length=MAX_FILES)
     navigation: bool = True
     dest_dir: str
 
 
 @router.post("/cors")
 async def download_cors(body: CorsRequest) -> dict[str, Any]:
-    """Download daily observations of stations, and the broadcast ephemerides."""
+    """Download daily observations of stations, and navigation data."""
     network = cors_networks.networks().get(body.network)
     if network is None:
         raise HTTPException(404, "Unknown network")
     dest_dir = _dest_dir(body.dest_dir)
     stations = list(dict.fromkeys(body.stations))
+    for station in stations:
+        if not network.is_station_id(station):
+            raise HTTPException(422, f"Not a station ID of {network.name}: {station[:20]!r}")
     days = body.each_day()
-    _check_count(len(days) * (len(stations) + body.navigation), network.max_files)
+    _check_count(len(days) * network.files_per_day(len(stations), body.navigation), network.max_files)
+    if isinstance(network, SftpNetwork):
+        return _start_sftp(network, stations, days, dest_dir, body.navigation)
     listings = Listings()
     fetches: list[download_jobs.Fetch] = []
     for day in days:
@@ -515,6 +525,19 @@ async def download_cors(body: CorsRequest) -> dict[str, Any]:
         if body.navigation:
             fetches.append(partial(_archive_file, listings, cors_networks.navigation(), day, dest_dir))
     return _start(network.name, dest_dir, fetches)
+
+
+def _start_sftp(
+    network: SftpNetwork, stations: list[str], days: list[date], dest_dir: Path, navigation: bool,
+) -> dict[str, Any]:
+    cred = get_credential(network.account) if network.account else None
+    if not cred:
+        raise HTTPException(401, "GSI SFTP credentials required")
+    client = GeonetClient(*cred)
+    kinds = (_geonet_obs, _geonet_nav) if navigation else (_geonet_obs,)
+    targets = [StationDay(network, station, day) for day in days for station in stations]
+    fetches = [partial(fetch, client, target, dest_dir) for target in targets for fetch in kinds]
+    return _start(network.name, dest_dir, fetches, close=client.close)
 
 
 async def _archive_file(
@@ -538,24 +561,6 @@ async def _archive_file(
 
 
 # ── GEONET ────────────────────────────────────────────────────────────
-
-class GsiCorsRequest(DayRange):
-    station: str = Field(pattern=r"^[A-Za-z0-9]{4}$")
-    dest_dir: str = str(DOWNLOADS_DIR / "gsi")
-
-
-@router.post("/gsi/cors")
-async def download_gsi_cors(body: GsiCorsRequest) -> dict[str, Any]:
-    """Download GEONET observations and navigation data (requires GSI credentials)."""
-    dest_dir = _dest_dir(body.dest_dir)
-    cred = get_credential("gsi")
-    if not cred:
-        raise HTTPException(401, "GSI SFTP credentials required")
-    client = GeonetClient(*cred)
-    targets = [StationDay(body.station.upper(), day) for day in body.each_day()]
-    fetches = [partial(fetch, client, t, dest_dir) for t in targets for fetch in (_geonet_obs, _geonet_nav)]
-    return _start("GEONET", dest_dir, fetches, close=client.close)
-
 
 async def _geonet_obs(client: GeonetClient, target: StationDay, dest_dir: Path) -> dict[str, Any]:
     """Fetch the observation file, as it is in the archive. Returns history entry."""
@@ -633,7 +638,7 @@ async def _geonet_file(
     except asyncio.CancelledError:
         entry.update(status="cancelled", size_bytes=0)
         raise
-    except gsi_sftp.NotAvailable as e:
+    except cors_networks.NotInArchive as e:
         entry.update(status="unavailable", error=str(e))
     except Exception as e:
         entry.update(status="failed", size_bytes=0, error=_error_text(e))

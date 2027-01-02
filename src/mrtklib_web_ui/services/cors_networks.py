@@ -3,6 +3,7 @@
 import asyncio
 import csv
 import fnmatch
+import html
 import io
 import json
 import logging
@@ -10,6 +11,7 @@ import math
 import re
 import time
 import tomllib
+import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import date
 from functools import lru_cache
@@ -25,9 +27,6 @@ logger = logging.getLogger(__name__)
 
 DEFINITIONS = Path(__file__).with_suffix(".toml")
 
-# RINEX 3 station ID: site, monument and receiver number, country
-STATION_ID = r"^[A-Z0-9]{9}$"
-
 HttpsUrl = Annotated[str, StringConstraints(pattern=r"^https://")]
 
 TIMEOUT = httpx.Timeout(60.0, connect=15.0)
@@ -39,14 +38,26 @@ class NotInArchive(Exception):
     """The archive answered, and it does not have the file."""
 
 
-class Archive(BaseModel):
-    """Daily files below ``base/yyyy/ddd/``."""
+class DailyFiles(BaseModel):
+    """File names of a station and day, the preferred one first."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
-    base: HttpsUrl
     names: tuple[str, ...]
+
+
+def expand(template: str, day: date, station: str = "") -> str:
+    """Fill in the fields of a file name."""
+    return template.format(
+        station=station, site=station[:4].lower(), yyyy=f"{day:%Y}", yy=f"{day:%y}", ddd=f"{day:%j}",
+    )
+
+
+class Archive(DailyFiles):
+    """Daily files below ``base/yyyy/ddd/``, listed by a web server."""
+
+    base: HttpsUrl
     delay_s: float = 0
 
     def day_url(self, day: date) -> str:
@@ -57,10 +68,7 @@ class Archive(BaseModel):
         """The preferred file of a station and day among the names in files."""
         files = sorted(files)
         for template in self.names:
-            pattern = template.format(
-                station=station, site=station[:4].lower(), yyyy=f"{day:%Y}", yy=f"{day:%y}", ddd=f"{day:%j}",
-            )
-            matches = re.compile(fnmatch.translate(pattern)).match
+            matches = re.compile(fnmatch.translate(expand(template, day, station))).match
             for name in files:
                 if matches(name):
                     return name
@@ -73,30 +81,65 @@ class StationSource(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     url: HttpsUrl
-    format: Literal["centipede-csv", "igs-json"]
+    format: Literal["centipede-csv", "gsi-html", "igs-json"]
 
 
-class Network(Archive):
-    """An archive of reference stations."""
+class NetworkInfo(DailyFiles):
+    """What the form shows of a network, and the limits of a download."""
 
     region: str
     about: HttpsUrl
     first_year: int
     days_ago: int
     stations: StationSource
+    id_length: int = 9
     terms: HttpsUrl | None = None
     notice: str | None = None
+    delay_s: float = 0
     max_files: int = 1000
+    account: Literal["gsi"] | None = None
+    # Of each station, instead of the merged file of a day
+    navigation_names: tuple[str, ...] = ()
+
+    def is_station_id(self, text: str) -> bool:
+        """True for an ID that may go into file names."""
+        return re.fullmatch(rf"[A-Z0-9]{{{self.id_length}}}", text) is not None
+
+    def files_per_day(self, stations: int, navigation: bool) -> int:
+        """Files asked for. The form counts them the same way (CorsForm.tsx)."""
+        if not navigation:
+            return stations
+        return stations * 2 if self.navigation_names else stations + 1
+
+
+class ListedNetwork(NetworkInfo, Archive):
+    """A network whose archive is a web server with directory listings."""
+
+
+class SftpNetwork(NetworkInfo):
+    """A network whose archive is GSI's SFTP server."""
+
+    base: Annotated[str, StringConstraints(pattern=r"^sftp://")]
+    directories: tuple[str, ...]
+
+
+Network = ListedNetwork | SftpNetwork
 
 
 class Station(BaseModel):
-    """A reference station. Position in degrees and metres (ellipsoidal height)."""
+    """A reference station. Position in degrees and metres (ellipsoidal height).
+
+    GEONET: latitude and longitude are good to about 1 km, and some former
+    stations have none.
+    """
 
     id: str
     name: str
-    lat: float
-    lon: float
-    height: float
+    # More to find it by: GEONET has the prefecture and the full station number
+    detail: str = ""
+    lat: float | None = None
+    lon: float | None = None
+    height: float | None = None
 
 
 @lru_cache(maxsize=1)
@@ -104,7 +147,10 @@ def _definitions() -> tuple[dict[str, Network], Archive]:
     with DEFINITIONS.open("rb") as f:
         data = tomllib.load(f)
     navigation = Archive(**data.pop("navigation"))
-    return {key: Network(**value) for key, value in data.items()}, navigation
+    return {
+        key: SftpNetwork(**value) if value["base"].startswith("sftp:") else ListedNetwork(**value)
+        for key, value in data.items()
+    }, navigation
 
 
 def networks() -> dict[str, Network]:
@@ -113,7 +159,7 @@ def networks() -> dict[str, Network]:
 
 
 def navigation() -> Archive:
-    """The merged broadcast ephemerides, which fit every network."""
+    """The merged broadcast ephemerides, for networks without navigation files."""
     return _definitions()[1]
 
 
@@ -197,21 +243,53 @@ def _igs_station(item: tuple[str, dict[str, Any]]) -> Station:
     return Station(id=station_id, name="", lat=data["Latitude"], lon=data["Longitude"], height=data["Height"])
 
 
-def parse_stations(text: str, source_format: str) -> list[Station]:
-    """Read a published list. Stations without a usable ID or position are left out."""
-    rows: Iterable[Any]
-    parse: Callable[[Any], Station]
+def _mesh_centre(code: str) -> tuple[float, float] | None:
+    """Centre of the 1 km cell (JIS X 0410) in a GEONET point code.
+
+    ``EL05239303501`` is cell 5239-30-35, with a 0 before and a serial number after.
+    """
+    match = re.fullmatch(r"EL0(\d\d)(\d\d)([0-7])([0-7])(\d)(\d)\d\d", code)
+    if not match:
+        return None
+    lat1, lon1, lat2, lon2, lat3, lon3 = map(int, match.groups())
+    return lat1 / 1.5 + lat2 / 12 + (lat3 + 0.5) / 120, 100 + lon1 + lon2 / 8 + (lon3 + 0.5) / 80
+
+
+def _gsi_rows(text: str) -> Iterable[list[str]]:
+    for row in re.split(r"<tr\b", text, flags=re.IGNORECASE)[1:]:
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.IGNORECASE | re.DOTALL)
+        # Half-width and full-width forms of a letter become the same
+        yield [unicodedata.normalize("NFKC", html.unescape(re.sub(r"<[^>]+>", "", c))).strip() for c in cells]
+
+
+def _gsi_station(cells: list[str]) -> Station:
+    number, code, name, prefecture = cells[:4]
+    if not re.fullmatch(r"[A-Z0-9]{5,6}", number):
+        raise ValueError("Not a station")
+    lat, lon = _mesh_centre(code) or (None, None)
+    # File names have the last four characters
+    return Station(id=number[-4:], name=name, detail=f"{prefecture} {number}", lat=lat, lon=lon)
+
+
+def _rows(text: str, source_format: str) -> tuple[Iterable[Any], Callable[[Any], Station]]:
     if source_format == "centipede-csv":
-        rows, parse = csv.DictReader(io.StringIO(text)), _centipede_station
-    else:
-        rows, parse = json.loads(text).items(), _igs_station
+        return csv.DictReader(io.StringIO(text)), _centipede_station
+    if source_format == "gsi-html":
+        return _gsi_rows(text), _gsi_station
+    return json.loads(text).items(), _igs_station
+
+
+def parse_stations(text: str, network: Network) -> list[Station]:
+    """Read a published list. Rows without a usable ID or with a bad position are left out."""
+    rows, parse = _rows(text, network.stations.format)
     found: dict[str, Station] = {}
     for row in rows:
         try:
             station = parse(row)
         except (KeyError, TypeError, ValueError):
             continue
-        if re.fullmatch(STATION_ID, station.id) and math.isfinite(station.lat + station.lon + station.height):
+        position = [v for v in (station.lat, station.lon, station.height) if v is not None]
+        if network.is_station_id(station.id) and all(map(math.isfinite, position)):
             found.setdefault(station.id, station)
     if not found:
         raise ValueError("No stations in the list")
@@ -224,15 +302,15 @@ _locks: dict[str, asyncio.Lock] = {}
 
 async def stations(network_id: str) -> list[Station]:
     """Stations of a network, read from its own list once a day."""
-    source = networks()[network_id].stations
+    network = networks()[network_id]
     async with _locks.setdefault(network_id, asyncio.Lock()):
         cached = _stations.get(network_id)
         if cached and time.monotonic() - cached[0] < STATIONS_TTL:
             return cached[1]
         try:
             async with _client() as client:
-                text = await _get_text(client, source.url)
-            found = parse_stations(text, source.format)
+                text = await _get_text(client, network.stations.url)
+            found = parse_stations(text, network)
         except (httpx.HTTPError, ValueError):
             if cached:
                 logger.warning("Station list of %s not updated", network_id, exc_info=True)

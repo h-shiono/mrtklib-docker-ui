@@ -73,6 +73,11 @@ Choose a network first. What you enter is kept for each network.
 
 Check the terms of the network before you publish or pass on its data.
 
+!!! note "GEONET"
+    GSI's [terms](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) (in
+    Japanese) ask you to name GSI as the source, and to say so if you processed
+    the data. They also name laws that apply to some contents.
+
 !!! note "Centipede-RTK"
     Read its [terms and conditions](https://www.centipede-rtk.org/terms-conditions)
     before you download. Name Centipede-RTK as the source in anything you
@@ -83,22 +88,28 @@ Check the terms of the network before you publish or pass on its data.
     To spare its server, one download takes up to 100 files, and the archive is
     asked for one file every 9 seconds.
 
-**Centipede-RTK and IGS.** Search the stations by ID or name and choose one or
-more. An ID of 9 characters can also be typed in full, for a station that is not
-in the network's list or if the list cannot be read. A station without data on a
-day is shown as not in the archive.
+**Stations.** Search by ID or name and choose one or more. The lists are the
+networks' own. An ID can also be typed in full, for a station that is not in the
+list or if the list cannot be read. A station without data on a day is shown as
+not in the archive.
 
-The observations stay as they are published (`.crx.gz`, or `.yyd.gz` / `.yyd.Z`
-for RINEX 2); Post-processing reads them as is. **Navigation data** adds one file
-a day with the broadcast ephemerides, from the BKG archive. It covers all
-systems, or GPS only on older days that have no RINEX 3 file. Some days in the
-1990s have none.
+An ID has 9 characters, such as `ABMF00GLP`. For GEONET it is the last four
+characters of the station number, as in the file names: station 950200 is `0200`.
+GEONET stations are also found by their number, and by name and prefecture in
+Japanese.
 
-**GEONET.** Enter the last four characters of the station number. Each day gives
-two downloads: the observations as GSI publishes them (`ssssddd0.yyd.gz`, which
-Post-processing reads as is) and the navigation data, unpacked to one file for
-each system (`.yyn` GPS, `.yyg` GLONASS, `.yyq` QZSS, `.yyl` Galileo). GSI makes
+**Observations** stay as they are published, Hatanaka-compressed (`.crx.gz`, or
+`.yyd.gz` / `.yyd.Z` for RINEX 2). Post-processing reads them as is. GSI makes
 the files of a day at about 19:20 UTC of the next day.
+
+**Navigation data** adds the broadcast ephemerides:
+
+- **Centipede-RTK and IGS:** one file a day for all stations, from the BKG
+  archive. It covers all systems, or GPS only on older days that have no RINEX 3
+  file. Some days in the 1990s have none.
+- **GEONET:** of each station, unpacked to one file for each system (`.yyn` GPS,
+  `.yyg` GLONASS, `.yyq` QZSS, `.yyl` Galileo). With several stations, this
+  repeats much of the same data.
 
 ### Credentials
 
