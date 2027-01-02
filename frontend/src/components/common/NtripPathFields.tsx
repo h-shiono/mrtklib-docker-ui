@@ -1,5 +1,6 @@
 import { useState, type ClipboardEvent } from 'react';
-import { PasswordInput, Stack, TextInput } from '@mantine/core';
+import { ActionIcon, PasswordInput, Stack, TextInput } from '@mantine/core';
+import { IconListSearch } from '@tabler/icons-react';
 import type { StreamType } from '../../types/streamConfig';
 import {
   composeNtripPath,
@@ -10,6 +11,7 @@ import {
 import { MASKED_PASSWORD } from '../../utils/maskPath';
 import { MONO } from '../../utils/typography';
 import { FormRow } from './FormRow';
+import { NtripBrowserModal } from './NtripBrowserModal';
 
 interface NtripPathFieldsProps {
   type: StreamType;
@@ -20,6 +22,9 @@ interface NtripPathFieldsProps {
 }
 
 const inputStyles = { input: { fontFamily: MONO } } as const;
+
+/** What `mrtk` uses when the path has no port. */
+const DEFAULT_PORT = 2101;
 
 /** A leading stream scheme on a pasted path: ntrip:// , ntrips:// , ntripc:// */
 const NTRIP_SCHEME = /^ntrip[sc]?:\/\//i;
@@ -55,6 +60,7 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
     onChange(composed);
   };
 
+  const [browsing, setBrowsing] = useState(false);
   const { user: showUser, host: showHost } = ntripFieldVisibility(type);
 
   // Pasting a whole path into Host splits it across the fields, so a pasted
@@ -118,7 +124,22 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
           styles={inputStyles}
         />
       </FormRow>
-      <FormRow label="Mountpoint">
+      <FormRow
+        label="Mountpoint"
+        trailing={type === 'ntripcli' && (
+          <ActionIcon
+            variant="light"
+            color="gray"
+            size={30}
+            aria-label="Browse mountpoints"
+            title={fields.host ? "Choose from the caster's source table" : 'Enter the host first'}
+            disabled={disabled || !fields.host}
+            onClick={() => setBrowsing(true)}
+          >
+            <IconListSearch size={14} />
+          </ActionIcon>
+        )}
+      >
         <TextInput
           placeholder="MOUNT"
           value={fields.mount}
@@ -147,6 +168,21 @@ export function NtripPathFields({ type, value, onChange, disabled }: NtripPathFi
           styles={inputStyles}
         />
       </FormRow>
+      {browsing && (
+        <NtripBrowserModal
+          caster={{
+            host: fields.host,
+            port: Number(fields.port) || DEFAULT_PORT,
+            // Without its password the user name is of no use to the caster
+            user: passwordMasked ? '' : fields.user,
+            password: passwordMasked ? '' : fields.password,
+          }}
+          current={fields.mount}
+          passwordMissing={passwordMasked}
+          onSelect={(mount) => update({ mount })}
+          onClose={() => setBrowsing(false)}
+        />
+      )}
     </Stack>
   );
 }

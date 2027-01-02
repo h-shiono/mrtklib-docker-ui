@@ -23,6 +23,12 @@ where receivers are configured, and where CLAS to RTCM3 runs.
   separately. NTRIP Server has no user name, and NTRIP Caster no host. A whole
   path pasted into Host is split into the fields. Enter the user and password as
   they are, without `%` encoding.
+- **Choosing a mountpoint**: for an NTRIP client, the button beside Mountpoint
+  reads the caster's source table with the host, port, user and password entered,
+  and lists its mountpoints with format, systems, position and sign-in. Search or
+  sort it, and click a row to fill in the name. **GGA: Needed** means that the
+  caster wants the position of the client, as for a VRS. Casters that need TLS
+  (port 443) cannot be read.
 - **Saving**: a file output (with the `::T` and `::S=` options) is
   restart-safe. If the file already exists, or another relay writes it, the
   relay writes to `_2`, `_3`, … instead of overwriting it.

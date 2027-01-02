@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Added
+- Streams: choose the mountpoint of an NTRIP client from the caster's source
+  table, with search and sorting (#301).
 - Tools → Credentials: a page for the download accounts. Saved ones can be
   replaced or deleted, and those set in `.netrc` or environment variables are
   shown as in use (#298).

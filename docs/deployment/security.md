@@ -172,6 +172,10 @@ session: the cookie is `HttpOnly` and `SameSite=Strict`.
   `127.0.0.1` unless its clients are remote. An NTRIP Caster asks its clients
   for the user and password only if a password is set, and NTRIP sends them
   unencrypted.
+- **The server connects where it is told to.** Streams and the mountpoint list
+  of an NTRIP caster open a connection from the container to any host and port
+  that is entered, also inside your network. The mountpoint list reports an
+  answer that is not a source table only as such, without its content.
 - **Trace files are not masked.** The UI masks passwords in the logs it
   shows, but the trace files `mrtk` writes under `/workspace/rtlog` contain
   stream paths with the password from trace level 3. Check them before you
