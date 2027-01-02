@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Group, Stack, TextInput } from '@mantine/core';
+import { Stack, TextInput } from '@mantine/core';
 import { FormRow } from '../../common/FormRow';
 import { SectionHeader } from '../../common/SectionHeader';
-import { utcYearDoy } from '../../../utils/gnssTime';
 import type { CredentialStatus } from './api';
-import { CredentialsAlert, DayRows, DestinationRow, DownloadButton, type RunDownload } from './formParts';
+import { CredentialsAlert, RangeRows, DestinationRow, DownloadRow, type RunDownload } from './formParts';
+import { countDays, singleDay } from './range';
 
 const DEFAULT_DAYS_AGO = 1;
 
@@ -15,7 +15,7 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
   onOpenCredentials: () => void;
 }) {
   const [station, setStation] = useState('');
-  const [{ year, doy }, setDay] = useState(() => utcYearDoy(DEFAULT_DAYS_AGO));
+  const [range, setRange] = useState(() => singleDay(DEFAULT_DAYS_AGO));
   const [destDir, setDestDir] = useState('/workspace/downloads/gsi');
 
   return (
@@ -30,13 +30,7 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
             maxLength={4}
           />
         </FormRow>
-        <DayRows
-          year={year}
-          doy={doy}
-          minYear={2000}
-          onYear={(v) => setDay((d) => ({ ...d, year: v }))}
-          onDoy={(v) => setDay((d) => ({ ...d, doy: v }))}
-        />
+        <RangeRows value={range} minYear={2000} onChange={setRange} />
         <DestinationRow value={destDir} onChange={setDestDir} />
       </Stack>
 
@@ -44,13 +38,13 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
         <CredentialsAlert account="a GSI account" onOpen={onOpenCredentials} />
       )}
 
-      <Group gap="sm" justify="flex-end">
-        <DownloadButton
-          run={run}
-          disabled={!credential?.configured || station.length < 4}
-          request={{ label: 'GEONET', path: '/gsi/cors', body: { station, year, doy, dest_dir: destDir } }}
-        />
-      </Group>
+      <DownloadRow
+        count={countDays(range)}
+        unit="station day"
+        run={run}
+        disabled={!credential?.configured || station.length < 4}
+        request={{ path: '/gsi/cors', body: { start: range.start.day, end: range.end.day, station, dest_dir: destDir } }}
+      />
     </Stack>
   );
 }

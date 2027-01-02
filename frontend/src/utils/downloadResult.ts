@@ -5,10 +5,29 @@ export interface DownloadHistoryEntry {
   url: string;
   dest: string;
   /** `unavailable`: the archive does not have the file. `skipped`: already in `dest`. */
-  status: 'completed' | 'downloading' | 'failed' | 'skipped' | 'unavailable';
+  status: 'completed' | 'downloading' | 'failed' | 'skipped' | 'unavailable' | 'cancelled';
+  /** Grows while the file is downloading. */
   size_bytes: number;
+  /** The full size, if the server told it. */
+  total_bytes: number | null;
   timestamp: string;
   error: string | null;
+}
+
+/** A download request running in the backend, or one that has ended. */
+export interface DownloadJob {
+  id: string;
+  label: string;
+  dest_dir: string;
+  /** `done` also when files failed: see `counts`. */
+  status: 'running' | 'done' | 'cancelled';
+  /** Files asked for. */
+  total: number;
+  /** Files that have ended, by status. */
+  counts: Partial<Record<DownloadHistoryEntry['status'], number>>;
+  /** The first failure, or else the first file the archive does not have. */
+  problem: string | null;
+  started: string;
 }
 
 // A type, not an interface: Mantine's NotificationData has an index signature
@@ -18,34 +37,33 @@ export type DownloadSummary = {
   color: 'green' | 'yellow' | 'red';
 };
 
-/**
- * What to tell the user about a finished download request. The backend answers
- * 200 for a failed download too, so the result is in the entries' `status`.
- */
-export function summarizeDownload(label: string, entries: DownloadHistoryEntry[]): DownloadSummary {
-  const count = (status: DownloadHistoryEntry['status']) => entries.filter((e) => e.status === status).length;
-  const completed = count('completed');
-  const skipped = count('skipped');
-  const unavailable = count('unavailable');
-  const failed = entries.length - completed - skipped - unavailable;
-  const present = completed + skipped;
+/** Files that have ended, whatever the result. */
+export function finishedFiles(job: DownloadJob): number {
+  return Object.values(job.counts).reduce((sum, n) => sum + n, 0);
+}
 
-  // The first real failure says more than a file the archive does not have.
-  const cause = entries.find((e) => e.status === 'failed') ?? entries.find((e) => e.status === 'unavailable');
-  const reason = cause ? `${cause.filename}: ${cause.error ?? 'unknown error'}` : null;
-
-  const counts = [
-    completed > 0 && `${completed} downloaded`,
-    skipped > 0 && `${skipped} already present`,
-    unavailable > 0 && `${unavailable} not in the archive`,
-    failed > 0 && `${failed} failed`,
+/** "3 downloaded, 1 failed" */
+export function countsText({ counts }: DownloadJob): string {
+  return [
+    counts.completed && `${counts.completed} downloaded`,
+    counts.skipped && `${counts.skipped} already present`,
+    counts.unavailable && `${counts.unavailable} not in the archive`,
+    counts.failed && `${counts.failed} failed`,
   ].filter(Boolean).join(', ');
+}
 
-  if (present === 0) {
-    return { title: `${label}: download failed`, message: [counts, reason].filter(Boolean).join('. ') || 'No files', color: 'red' };
+/** What to tell the user about a download that has ended. */
+export function summarizeDownload(job: DownloadJob): DownloadSummary {
+  const { completed = 0, skipped = 0, failed = 0, unavailable = 0 } = job.counts;
+  const message = [countsText(job), job.problem].filter(Boolean).join('. ') || 'No files';
+  if (job.status === 'cancelled') {
+    return { title: `${job.label}: download cancelled`, message, color: 'yellow' };
   }
-  if (failed > 0 || unavailable > 0) {
-    return { title: `${label}: partly downloaded`, message: [counts, reason].filter(Boolean).join('. '), color: 'yellow' };
+  if (completed + skipped === 0) {
+    return { title: `${job.label}: download failed`, message, color: 'red' };
   }
-  return { title: `${label}: download complete`, message: counts, color: 'green' };
+  if (failed + unavailable > 0) {
+    return { title: `${job.label}: partly downloaded`, message, color: 'yellow' };
+  }
+  return { title: `${job.label}: download complete`, message, color: 'green' };
 }

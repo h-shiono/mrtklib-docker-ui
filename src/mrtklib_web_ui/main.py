@@ -22,7 +22,7 @@ from mrtklib_web_ui.api import (
     files, config, mrtk_relay, mrtk_post, mrtk_run, obs_qc,
     presets, downloader, convert, ai, clas_pipeline, stream_monitor,
 )
-from mrtklib_web_ui.services import clas_pipeline_service, process_manager, ws_manager
+from mrtklib_web_ui.services import clas_pipeline_service, download_jobs, process_manager, ws_manager
 from mrtklib_web_ui.services.stream_monitor_service import on_relay_log, stop_all_streams
 
 # Static files directory (set in Docker build)
@@ -56,6 +56,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await stop_all_streams()
     except Exception:
         pass
+    # A cancelled download removes its .part file
+    await download_jobs.cancel_all()
     for proc_info in process_manager.get_all_processes():
         if proc_info.state.value == "running":
             try:

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Group, SegmentedControl, Select, Stack, Text } from '@mantine/core';
+import { SegmentedControl, Select, Stack } from '@mantine/core';
 import { FormRow } from '../../common/FormRow';
-import { utcYearDoy } from '../../../utils/gnssTime';
-import { DayRows, DestinationRow, DownloadButton, type RunDownload } from './formParts';
+import { RangeRows, DestinationRow, DownloadRow, type RunDownload } from './formParts';
+import { countSessions, singleDay } from './range';
 
 // The L6 archives lag by about a day
 const DEFAULT_DAYS_AGO = 1;
@@ -11,14 +11,6 @@ const DEST_DIR: Record<string, string> = {
   CLAS: '/workspace/downloads/clas',
   MADOCA: '/workspace/downloads/madoca',
 };
-
-const SESSION_OPTIONS = [
-  { value: '*', label: '* (All)' },
-  ...Array.from({ length: 24 }, (_, i) => {
-    const c = String.fromCharCode(97 + i);
-    return { value: c, label: c };
-  }),
-];
 
 // The PRNs in the MADOCA archive (MADOCA_L6E_PRNS / MADOCA_L6D_PRNS in api/downloader.py)
 const MADOCA_L6E_PRNS = ['204', '205', '206', '207', '209', '210', '211'];
@@ -32,8 +24,7 @@ const PRN_OPTIONS = [
 
 export function QzssForm({ run }: { run: RunDownload }) {
   const [type, setType] = useState('CLAS');
-  const [{ year, doy }, setDay] = useState(() => utcYearDoy(DEFAULT_DAYS_AGO));
-  const [session, setSession] = useState('a');
+  const [range, setRange] = useState(() => singleDay(DEFAULT_DAYS_AGO));
   const [prn, setPrn] = useState(MADOCA_L6E_PRNS[0]);
   const [destDir, setDestDir] = useState(DEST_DIR.CLAS);
 
@@ -44,7 +35,7 @@ export function QzssForm({ run }: { run: RunDownload }) {
 
   const madoca = type === 'MADOCA';
   const prnCount = madoca && prn === 'all' ? MADOCA_L6E_PRNS.length + MADOCA_L6D_PRNS.length : 1;
-  const fileCount = (session === '*' ? 24 : 1) * prnCount;
+  const fileCount = countSessions(range) * prnCount;
 
   return (
     <Stack gap="sm">
@@ -52,21 +43,7 @@ export function QzssForm({ run }: { run: RunDownload }) {
         <FormRow label="Type">
           <SegmentedControl size="xs" fullWidth value={type} onChange={handleType} data={['CLAS', 'MADOCA']} />
         </FormRow>
-        <DayRows
-          year={year}
-          doy={doy}
-          minYear={2020}
-          onYear={(v) => setDay((d) => ({ ...d, year: v }))}
-          onDoy={(v) => setDay((d) => ({ ...d, doy: v }))}
-        />
-        <FormRow label="Session">
-          <Select
-            data={SESSION_OPTIONS}
-            value={session}
-            allowDeselect={false}
-            onChange={(v) => setSession(v ?? 'a')}
-          />
-        </FormRow>
+        <RangeRows value={range} minYear={2020} sessions onChange={setRange} />
         {madoca && (
           <FormRow label="PRN">
             <Select
@@ -80,19 +57,18 @@ export function QzssForm({ run }: { run: RunDownload }) {
         <DestinationRow value={destDir} onChange={setDestDir} />
       </Stack>
 
-      <Group gap="sm" justify="space-between">
-        <Text size="xs" c="dimmed">
-          {fileCount} file{fileCount !== 1 ? 's' : ''} to download
-        </Text>
-        <DownloadButton
-          run={run}
-          request={{
-            label: `QZSS ${type}`,
-            path: madoca ? '/qzss/madoca' : '/qzss/clas',
-            body: { year, doy, session, dest_dir: destDir, ...(madoca && { prn }) },
-          }}
-        />
-      </Group>
+      <DownloadRow
+        count={fileCount}
+        run={run}
+        request={{
+          path: madoca ? '/qzss/madoca' : '/qzss/clas',
+          body: {
+            start: range.start.day, start_session: range.start.session,
+            end: range.end.day, end_session: range.end.session,
+            dest_dir: destDir, ...(madoca && { prn }),
+          },
+        }}
+      />
     </Stack>
   );
 }

@@ -7,6 +7,7 @@ import { FONT_SIZE, MONO } from '../../../utils/typography';
 
 const TONE: Record<DownloadHistoryEntry['status'], StatusTone> = {
   completed: 'ok',
+  cancelled: 'off',
   downloading: 'starting',
   failed: 'error',
   skipped: 'off',
@@ -20,7 +21,13 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
 }
 
-/** Every file asked for since the server started, newest first. */
+/** "45%" once the server has told the size of the file. */
+function progress({ size_bytes, total_bytes }: DownloadHistoryEntry): string {
+  // "downloading" does not fit beside a full IGS file name
+  return total_bytes ? `${Math.min(100, Math.floor((size_bytes / total_bytes) * 100))}%` : 'fetching';
+}
+
+/** The files of all downloads, newest first. */
 export function DownloadResults({ history }: { history: DownloadHistoryEntry[] }) {
   if (history.length === 0) return <EmptyState>No downloads yet.</EmptyState>;
   return (
@@ -55,8 +62,7 @@ export function DownloadResults({ history }: { history: DownloadHistoryEntry[] }
               </Table.Td>
               <Table.Td>
                 <StatusBadge tone={TONE[entry.status] ?? 'off'}>
-                  {/* "downloading" does not fit beside a full IGS file name */}
-                  {entry.status === 'downloading' ? 'fetching' : entry.status}
+                  {entry.status === 'downloading' ? progress(entry) : entry.status}
                 </StatusBadge>
               </Table.Td>
             </Table.Tr>

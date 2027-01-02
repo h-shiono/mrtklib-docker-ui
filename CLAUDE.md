@@ -96,7 +96,9 @@ Console / Trace sub-tabs). The config panels use a section rail + form
 layout like VS Code Settings. Tools uses `ToolsSidebar` + panel; the
 Conversion panel stays mounted while another tool is open, so a running
 conversion keeps its log. The Downloader panel stays mounted too: its forms
-keep what was entered.
+keep what was entered. Its requests only start a job
+(`services/download_jobs.py`); progress is state, not a log, so it is polled
+from `GET /api/downloader/status` instead of a WebSocket.
 
 ### Form layout convention
 All config panels use **label-left / input-right** through the shared
@@ -226,7 +228,8 @@ scripts/docker_smoke_test.sh IMAGE   # what CI runs on the built image
 
 3. **WebSocket pattern:** All streaming follows the existing
    post/run WebSocket implementation. New features (convert, tools)
-   must replicate this pattern exactly.
+   must replicate this pattern exactly. Exception: the Downloader polls
+   its progress (see Navigation).
 
 4. **`minWidth: 0` in flex containers.** Always add this to flex
    children that should not overflow. Omitting it is the #1 cause

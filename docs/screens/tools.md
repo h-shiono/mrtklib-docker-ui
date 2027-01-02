@@ -37,8 +37,20 @@ day of year / session.
 ## Download
 
 Downloads data into `/workspace/downloads/`. Choose a source in the sidebar and
-set it up on the left. The right side lists every file asked for since the
-server started, with its size, its status and, if it failed, the reason.
+set it up on the left. The right side shows the progress of a running download,
+with **Cancel**, and lists the files with their size, their status and, if one
+failed, the reason. **Open folder** shows the destination.
+
+The range goes from the start day to the end day, both included. Days are UTC,
+entered as a date or as year and day of year (DoY). QZSS L6 has a file for each
+hour, so its start and end also have a session, `a` (00 h) to `x` (23 h); choose
+`a` to `x` for a whole day. One download takes up to 1000 files. Files that are
+already in the destination are skipped, except `igs20.atx`, which **Update
+igs20.atx** always fetches again.
+
+A download runs on the server: it goes on when you open another screen or close
+the browser. Cancelling it keeps the files that are complete. The list holds the
+latest 300 files and is empty again after a restart of the server.
 
 - **CORS Stations:** observations of GSI's GEONET in Japan (needs a GSI
   account).

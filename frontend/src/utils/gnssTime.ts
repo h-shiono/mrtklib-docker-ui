@@ -132,11 +132,27 @@ export function doyToGpsTime(year: number, doy: number, hour: number): Date {
   return new Date(janFirst.getTime() + (doy - 1) * 86400000 + hour * 3600000);
 }
 
-/** UTC year and day of year, `daysAgo` days before today (UTC). Archives are
+const DAY_MS = 86_400_000;
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** The UTC day `daysAgo` days before today, as YYYY-MM-DD. Archives are
  *  organised by GPS/UTC day, and a product for today does not exist yet. */
-export function utcYearDoy(daysAgo: number): { year: number; doy: number } {
-  const now = new Date();
-  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - daysAgo * 86_400_000;
-  const year = new Date(day).getUTCFullYear();
-  return { year, doy: Math.round((day - Date.UTC(year, 0, 1)) / 86_400_000) + 1 };
+export function utcDay(daysAgo: number): string {
+  return isoDay(Date.now() - daysAgo * DAY_MS);
+}
+
+/** Year and day of year (from 1) of a YYYY-MM-DD day. */
+export function dayToYearDoy(day: string): { year: number; doy: number } {
+  const year = Number(day.slice(0, 4));
+  return { year, doy: Math.round((Date.parse(day) - Date.UTC(year, 0, 1)) / DAY_MS) + 1 };
+}
+
+/** The YYYY-MM-DD day of a day of year. Day 366 of a common year is its last day. */
+export function yearDoyToDay(year: number, doy: number): string {
+  return isoDay(Math.min(Date.UTC(year, 0, doy), Date.UTC(year, 11, 31)));
+}
+
+/** GPS week of a YYYY-MM-DD day. */
+export function gpsWeekOfDay(day: string): number {
+  return Math.floor((Date.parse(day) - GPS_EPOCH_MS) / (7 * DAY_MS));
 }

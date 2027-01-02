@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+from datetime import date
 
 import httpx
 import pytest
@@ -144,14 +145,11 @@ class FakeFTP:
 
 def test_gsi_runs_in_thread_and_counts_only_its_files(monkeypatch, tmp_path):
     monkeypatch.setattr(downloader.ftplib, "FTP", FakeFTP)
-    monkeypatch.setattr(downloader, "get_credential", lambda svc: ("u", "p"))
     (tmp_path / "unrelated.bin").write_bytes(b"z" * 1000)
     (tmp_path / "0001b.26o").write_bytes(b"obs-bb")  # already present: skipped, still counted
     FakeFTP.threads = []
-    body = downloader.GsiCorsRequest(station="0001", year=2026, doy=284, dest_dir=str(tmp_path))
-    monkeypatch.setattr(downloader, "_dest_dir", lambda v: tmp_path)
 
-    entry = asyncio.run(downloader.download_gsi_cors(body))
+    entry = asyncio.run(downloader._gsi_station_day(("u", "p"), date(2026, 10, 11), "0001", tmp_path))
 
     assert entry["status"] == "completed"
     assert entry["size_bytes"] == len(b"obs-a") + len(b"obs-bb")
@@ -160,11 +158,38 @@ def test_gsi_runs_in_thread_and_counts_only_its_files(monkeypatch, tmp_path):
     assert not (tmp_path.parent / "evil").exists()
 
 
+def _gsi_fetch(dest, stop=None):
+    return downloader._gsi_fetch_station_day(("u", "p"), date(2026, 10, 11), "0001", dest, stop or threading.Event())
+
+
+def test_gsi_path_has_year_and_day_of_year(monkeypatch, tmp_path):
+    paths = []
+    monkeypatch.setattr(downloader.ftplib, "FTP", FakeFTP)
+    monkeypatch.setattr(FakeFTP, "cwd", lambda self, path: paths.append(path))
+    _gsi_fetch(tmp_path)
+    assert paths == ["/data/GPS_1sec/2026/284/0001"]
+
+
 def test_gsi_failed_transfer_leaves_no_partial(monkeypatch, tmp_path):
     monkeypatch.setattr(downloader.ftplib, "FTP", FakeFTP)
     monkeypatch.setattr(FakeFTP, "fail_on", "0001a.26o")
     with pytest.raises(OSError):
-        downloader._gsi_fetch_station_day(("u", "p"), 2026, 284, "0001", tmp_path)
+        _gsi_fetch(tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_gsi_stops_within_a_file(monkeypatch, tmp_path):
+    stop = threading.Event()
+
+    def retrbinary(self, cmd, cb):
+        cb(b"first")
+        stop.set()
+        cb(b"second")
+
+    monkeypatch.setattr(downloader.ftplib, "FTP", FakeFTP)
+    monkeypatch.setattr(FakeFTP, "retrbinary", retrbinary)
+    with pytest.raises(InterruptedError):
+        _gsi_fetch(tmp_path, stop)
     assert list(tmp_path.iterdir()) == []
 
 
