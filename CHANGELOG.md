@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
     the archive, L6E and L6D (#295).
   - The IGS product `erp` was requested under its old short name. It is now the
     weekly `IGS0OPSFIN_..._07D_01D_ERP.ERP.gz` from GPS week 2238 on (#297).
+  - The IGS product `brdc` always failed with a 404. It is now fetched from
+    `data/daily/` on CDDIS (#292).
 
 ## [0.5.3] - 2026-12-30
 
