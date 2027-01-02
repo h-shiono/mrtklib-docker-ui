@@ -37,7 +37,8 @@ day of year / session.
 
 Downloads data into `/workspace/downloads/`:
 
-- QZSS L6D (CLAS) and L6E (MADOCA) files.
+- QZSS L6 files: CLAS (L6D), and MADOCA orbit / clock (L6E, PRN 204 to 207 and
+  209 to 211) and ionosphere (L6D, PRN 200 and 201).
 - The latest IGS antenna file (`igs20.atx`).
 - IGS products (needs a NASA Earthdata account) and GSI CORS data (needs a GSI
   account). See [Credentials](../getting-started/credentials.md). These two

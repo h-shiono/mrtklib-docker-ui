@@ -25,6 +25,7 @@ import {
 import { EmptyState } from '../common/EmptyState';
 import { FormRow } from '../common/FormRow';
 import { SectionHeader } from '../common/SectionHeader';
+import { summarizeDownload, type DownloadHistoryEntry } from '../../utils/downloadResult';
 import { FONT_SIZE, MONO } from '../../utils/typography';
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -37,17 +38,6 @@ interface CredentialStatus {
 interface CredentialsMap {
   earthdata: CredentialStatus;
   gsi: CredentialStatus;
-}
-
-interface DownloadHistoryEntry {
-  id: string;
-  filename: string;
-  url: string;
-  dest: string;
-  status: 'completed' | 'downloading' | 'failed' | 'skipped';
-  size_bytes: number;
-  timestamp: string;
-  error: string | null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -85,6 +75,8 @@ function statusIcon(status: string) {
       return <Loader size={14} color="blue" />;
     case 'failed':
       return <IconX size={14} color="red" />;
+    case 'unavailable':
+      return <IconAlertTriangle size={14} color="var(--mantine-color-yellow-6)" />;
     case 'skipped':
       return <Text size="xs" c="dimmed">--</Text>;
     default:
@@ -98,6 +90,7 @@ function statusColor(status: string): string {
     case 'downloading': return 'blue';
     case 'failed': return 'red';
     case 'skipped': return 'gray';
+    case 'unavailable': return 'yellow';
     default: return 'gray';
   }
 }
@@ -110,12 +103,14 @@ const SESSION_OPTIONS = [
   }),
 ];
 
+// The PRNs in the MADOCA archive (MADOCA_L6E_PRNS / MADOCA_L6D_PRNS in api/downloader.py)
+const MADOCA_L6E_PRNS = ['204', '205', '206', '207', '209', '210', '211'];
+const MADOCA_L6D_PRNS = ['200', '201'];
+
 const PRN_OPTIONS = [
   { value: 'all', label: 'all' },
-  ...Array.from({ length: 7 }, (_, i) => {
-    const prn = `Q${String(i + 1).padStart(2, '0')}`;
-    return { value: prn, label: prn };
-  }),
+  { group: 'L6E (orbit, clock, bias)', items: MADOCA_L6E_PRNS },
+  { group: 'L6D (ionosphere)', items: MADOCA_L6D_PRNS },
 ];
 
 const PRODUCT_TYPE_OPTIONS = [
@@ -150,7 +145,7 @@ export function DataDownloader() {
   const [qzssYear, setQzssYear] = useState<number>(() => utcYearDoy(L6_DEFAULT_DAYS_AGO).year);
   const [qzssDoy, setQzssDoy] = useState<number>(() => utcYearDoy(L6_DEFAULT_DAYS_AGO).doy);
   const [qzssSession, setQzssSession] = useState<string>('a');
-  const [qzssPrn, setQzssPrn] = useState<string>('Q01');
+  const [qzssPrn, setQzssPrn] = useState<string>(MADOCA_L6E_PRNS[0]);
   const [qzssDestDir, setQzssDestDir] = useState<string>(
     '/workspace/downloads/clas'
   );
@@ -312,13 +307,7 @@ export function DataDownloader() {
       });
       if (resp.ok) {
         const results: DownloadHistoryEntry[] = await resp.json();
-        const completed = results.filter((r) => r.status === 'completed').length;
-        const skipped = results.filter((r) => r.status === 'skipped').length;
-        notifications.show({
-          title: 'QZSS Download Complete',
-          message: `${completed} downloaded, ${skipped} skipped, ${results.length - completed - skipped} failed`,
-          color: 'green',
-        });
+        notifications.show(summarizeDownload(`QZSS ${qzssType}`, results));
       } else {
         const err = await resp.json().catch(() => ({ detail: 'Download failed' }));
         notifications.show({
@@ -344,11 +333,8 @@ export function DataDownloader() {
     try {
       const resp = await fetch(`${API_BASE}/igs/atx`, { method: 'POST' });
       if (resp.ok) {
-        notifications.show({
-          title: 'igs20.atx',
-          message: 'Downloaded successfully.',
-          color: 'green',
-        });
+        const entry: DownloadHistoryEntry = await resp.json();
+        notifications.show(summarizeDownload('igs20.atx', [entry]));
       } else {
         notifications.show({
           title: 'Failed',
@@ -383,11 +369,8 @@ export function DataDownloader() {
         }),
       });
       if (resp.ok) {
-        notifications.show({
-          title: 'IGS Download Complete',
-          message: `Product downloaded to ${igsDestDir}`,
-          color: 'green',
-        });
+        const entry: DownloadHistoryEntry = await resp.json();
+        notifications.show(summarizeDownload('IGS', [entry]));
       } else {
         const err = await resp.json().catch(() => ({ detail: 'Download failed' }));
         notifications.show({
@@ -422,11 +405,8 @@ export function DataDownloader() {
         }),
       });
       if (resp.ok) {
-        notifications.show({
-          title: 'GSI CORS Download Complete',
-          message: `Data downloaded to ${gsiDestDir}`,
-          color: 'green',
-        });
+        const entry: DownloadHistoryEntry = await resp.json();
+        notifications.show(summarizeDownload('GSI CORS', [entry]));
       } else {
         const err = await resp.json().catch(() => ({ detail: 'Download failed' }));
         notifications.show({
@@ -452,7 +432,7 @@ export function DataDownloader() {
   const qzssFileCount = (() => {
     const sessionCount = qzssSession === '*' ? 24 : 1;
     if (qzssType === 'MADOCA') {
-      const prnCount = qzssPrn === 'all' ? 7 : 1;
+      const prnCount = qzssPrn === 'all' ? MADOCA_L6E_PRNS.length + MADOCA_L6D_PRNS.length : 1;
       return sessionCount * prnCount;
     }
     return sessionCount;
@@ -616,7 +596,7 @@ export function DataDownloader() {
                   data={PRN_OPTIONS}
                   value={qzssPrn}
                   allowDeselect={false}
-                  onChange={(v) => setQzssPrn(v ?? 'Q01')}
+                  onChange={(v) => setQzssPrn(v ?? MADOCA_L6E_PRNS[0])}
                 />
               </FormRow>
             )}
@@ -844,6 +824,11 @@ export function DataDownloader() {
                     </Table.Td>
                     <Table.Td style={{ fontFamily: MONO }}>
                       {entry.filename}
+                      {entry.error && (
+                        <Text size="xs" c={entry.status === 'failed' ? 'red' : 'dimmed'} style={{ overflowWrap: 'anywhere' }}>
+                          {entry.error}
+                        </Text>
+                      )}
                     </Table.Td>
                     <Table.Td style={{ fontFamily: MONO }}>
                       {entry.size_bytes > 0 ? formatBytes(entry.size_bytes) : '-'}

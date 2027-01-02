@@ -7,8 +7,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Fixed
-- Data Downloader: the IGS product `brdc` always failed with a 404. It is now
-  fetched from `data/daily/` on CDDIS (#292).
+- Data Downloader:
+  - A failed download was reported as complete in green. The notification now
+    follows the result of each file and gives the reason, which the history shows
+    too (#294).
+  - MADOCA files always failed: the archive names them with an upper-case session
+    and a numeric PRN (`2026350A.204.l6`). The PRN list now has the satellites in
+    the archive, L6E and L6D (#295).
+  - The IGS product `erp` was requested under its old short name. It is now the
+    weekly `IGS0OPSFIN_..._07D_01D_ERP.ERP.gz` from GPS week 2238 on (#297).
+  - The IGS product `brdc` always failed with a 404. It is now fetched from
+    `data/daily/` on CDDIS (#292).
 
 ## [0.5.3] - 2026-12-30
 

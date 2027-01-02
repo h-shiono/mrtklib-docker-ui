@@ -4,7 +4,7 @@ import asyncio
 import ftplib
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -28,6 +28,8 @@ DOWNLOADS_DIR = WORKSPACE_ROOT / "downloads"
 # In-memory download history (last 50)
 _download_history: list[dict[str, Any]] = []
 MAX_HISTORY = 50
+
+GPS_EPOCH = date(1980, 1, 6)
 
 
 # Request fields that end up in file names or remote paths
@@ -97,8 +99,25 @@ def _reject_html(head: bytes, content_type: str) -> None:
         )
 
 
-async def _download_file(url: str, dest: Path, auth: tuple[str, str] | None = None) -> dict[str, Any]:
-    """Download a single file. Returns history entry."""
+def _error_text(e: Exception) -> str:
+    """The reason of a failure for the user; httpx's own text repeats the URL."""
+    if isinstance(e, httpx.HTTPStatusError):
+        return f"HTTP {e.response.status_code} {e.response.reason_phrase}".rstrip()
+    return str(e) or type(e).__name__
+
+
+async def _download_file(
+    url: str,
+    dest: Path,
+    auth: tuple[str, str] | None = None,
+    missing_codes: tuple[int, ...] = (),
+) -> dict[str, Any]:
+    """Download a single file. Returns history entry.
+
+    The entry's status is completed, skipped (already in dest), failed, or
+    unavailable: the server answered with one of missing_codes, its way of
+    saying that the archive does not have the file.
+    """
     entry = {
         "id": str(uuid.uuid4()),
         "filename": dest.name,
@@ -153,7 +172,10 @@ async def _download_file(url: str, dest: Path, auth: tuple[str, str] | None = No
     except Exception as e:
         part.unlink(missing_ok=True)
         entry["status"] = "failed"
-        entry["error"] = str(e)
+        entry["error"] = _error_text(e)
+        if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in missing_codes:
+            entry["status"] = "unavailable"
+            entry["error"] = f"Not in the archive ({entry['error']})"
         logger.warning(f"Download failed {url}: {e}")
 
     return entry
@@ -228,11 +250,20 @@ async def download_qzss_clas(body: QzssClasRequest) -> list[dict[str, Any]]:
     return results
 
 
+# PRNs in the MADOCA-PPP archive (the same nine on days 2025/100, 2026/100,
+# 2026/350 and 2026/364). L6E: orbit, clock and bias; L6D: ionosphere.
+MADOCA_L6E_PRNS = ("204", "205", "206", "207", "209", "210", "211")
+MADOCA_L6D_PRNS = ("200", "201")
+# The archive answers 403, not 404, for a file it does not have.
+MADOCA_MISSING = (403, 404)
+
+
 class QzssMadocaRequest(BaseModel):
     year: Year
     doy: Doy
     session: Session = "a"
-    prn: str = Field(default="Q01", pattern=r"^(Q0[1-7]|all)$")
+    # Any PRN is accepted, so a new satellite works before it is in the lists
+    prn: str = Field(default=MADOCA_L6E_PRNS[0], pattern=r"^(2[0-9]{2}|19[0-9]|all)$")
     dest_dir: str = str(DOWNLOADS_DIR / "madoca")
 
 
@@ -241,14 +272,15 @@ async def download_qzss_madoca(body: QzssMadocaRequest) -> list[dict[str, Any]]:
     """Download QZSS MADOCA L6 files."""
     dest_dir = _dest_dir(body.dest_dir)
     sessions = list("abcdefghijklmnopqrstuvwx") if body.session == "*" else [body.session]
-    prns = [f"Q{i:02d}" for i in range(1, 8)] if body.prn == "all" else [body.prn]
+    prns = [*MADOCA_L6E_PRNS, *MADOCA_L6D_PRNS] if body.prn == "all" else [body.prn]
     results = []
     for ses in sessions:
         for prn in prns:
-            filename = f"{body.year:04d}{body.doy:03d}{ses}.{prn}.l6"
+            # Upper-case session and numeric PRN: the archive is case-sensitive
+            filename = f"{body.year:04d}{body.doy:03d}{ses.upper()}.{prn}.l6"
             url = f"https://l6msg.go.gnss.go.jp/archives/{body.year:04d}/{body.doy:03d}/{filename}"
             dest = dest_dir / filename
-            result = await _download_file(url, dest)
+            result = await _download_file(url, dest, missing_codes=MADOCA_MISSING)
             results.append(result)
     return results
 
@@ -269,6 +301,18 @@ class IgsProductRequest(BaseModel):
     product_type: str = "brdc"
     analysis_center: str = Field(default="IGS", pattern=r"^[A-Za-z0-9]{3}$")
     dest_dir: str = str(DOWNLOADS_DIR / "igs")
+
+
+# First GPS week (2022-11-27) whose IGS products have long file names
+IGS_LONG_NAMES_WEEK = 2238
+
+
+def _igs_final_erp_name(gps_week: int) -> str:
+    """Name of the final ERP: one file a week, dated by the week's first day."""
+    week_start = GPS_EPOCH + timedelta(weeks=gps_week)
+    if gps_week < IGS_LONG_NAMES_WEEK:
+        return f"igs{week_start:%y}P{gps_week}.erp.Z"
+    return f"IGS0OPSFIN_{week_start:%Y%j}0000_07D_01D_ERP.ERP.gz"
 
 
 @router.post("/igs/products")
@@ -297,7 +341,7 @@ async def download_igs_products(body: IgsProductRequest) -> dict[str, Any]:
         filename = f"{ac}0OPSFIN_{body.year:04d}{body.doy:03d}0000_01D_30S_CLK.CLK.gz"
         url = f"{base_url}/{gps_week}/{filename}"
     elif body.product_type == "erp":
-        filename = f"igs{body.year % 100:02d}P{gps_week}.erp.Z"
+        filename = _igs_final_erp_name(gps_week)
         url = f"{base_url}/{gps_week}/{filename}"
     else:
         raise HTTPException(400, f"Unknown product type: {body.product_type}")
@@ -344,7 +388,7 @@ async def download_gsi_cors(body: GsiCorsRequest) -> dict[str, Any]:
         entry["status"] = "completed"
     except Exception as e:
         entry["status"] = "failed"
-        entry["error"] = str(e)
+        entry["error"] = _error_text(e)
         logger.warning(f"GSI CORS download failed: {e}")
 
     return entry
@@ -385,7 +429,5 @@ def _gsi_fetch_station_day(cred: tuple[str, str], year: int, doy: int, station: 
 
 def _doy_to_gps_week(year: int, doy: int) -> int:
     """Convert year/doy to GPS week number."""
-    from datetime import date
-    d = date(year, 1, 1) + __import__('datetime').timedelta(days=doy - 1)
-    gps_epoch = date(1980, 1, 6)
-    return (d - gps_epoch).days // 7
+    d = date(year, 1, 1) + timedelta(days=doy - 1)
+    return (d - GPS_EPOCH).days // 7
