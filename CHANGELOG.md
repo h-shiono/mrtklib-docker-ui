@@ -26,6 +26,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 - Data Downloader:
+  - GEONET (CORS Stations) could not be downloaded: it used plain FTP and a path
+    that does not exist. It now uses GSI's SFTP server, with a fixed host key,
+    and gets the daily 30 s observations and the navigation data from 1994 on.
+    It needs GSI's SFTP account, set as `GSI_FTP_USER` / `GSI_FTP_PASSWORD`
+    (`GSI_USER` / `GSI_PASSWORD` still work) (#296).
   - "Update igs20.atx" did nothing if the file was already there. It now replaces
     it, once the new one is complete (#298).
   - A failed download was reported as complete in green. The notification now

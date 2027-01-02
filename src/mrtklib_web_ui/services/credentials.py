@@ -18,17 +18,19 @@ NETRC_HOSTS = {
     "gsi": "terras.gsi.go.jp",
 }
 
+# The first pair that is set wins. GSI_USER is the name up to v0.5.3.
 ENV_MAP = {
-    "earthdata": ("EARTHDATA_USER", "EARTHDATA_PASSWORD"),
-    "gsi": ("GSI_USER", "GSI_PASSWORD"),
+    "earthdata": [("EARTHDATA_USER", "EARTHDATA_PASSWORD")],
+    "gsi": [("GSI_FTP_USER", "GSI_FTP_PASSWORD"), ("GSI_USER", "GSI_PASSWORD")],
 }
 
 
 def _read_env(service: str) -> tuple[str, str] | None:
-    if service not in ENV_MAP:
-        return None
-    user, password = (os.getenv(name) for name in ENV_MAP[service])
-    return (user, password) if user and password else None
+    for names in ENV_MAP.get(service, []):
+        user, password = (os.getenv(name) for name in names)
+        if user and password:
+            return (user, password)
+    return None
 
 
 def _read_stored(service: str) -> tuple[str, str] | None:
@@ -111,12 +113,10 @@ def _write_cred_file(existing: dict) -> None:
 def setup_netrc_from_env() -> None:
     """Generate ~/.netrc entries from environment variables."""
     entries = []
-    for service, (env_u, env_p) in ENV_MAP.items():
-        u = os.getenv(env_u)
-        p = os.getenv(env_p)
-        host = NETRC_HOSTS.get(service)
-        if u and p and host:
-            entries.append(f"machine {host} login {u} password {p}")
+    for service, host in NETRC_HOSTS.items():
+        cred = _read_env(service)
+        if cred:
+            entries.append(f"machine {host} login {cred[0]} password {cred[1]}")
 
     if entries:
         netrc_path = _netrc_path()

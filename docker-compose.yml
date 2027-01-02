@@ -32,8 +32,9 @@ services:
       - MRTK_AUTH_TOKEN=${MRTK_AUTH_TOKEN:-}
       - EARTHDATA_USER=${EARTHDATA_USER:-}
       - EARTHDATA_PASSWORD=${EARTHDATA_PASSWORD:-}
-      - GSI_USER=${GSI_USER:-}
-      - GSI_PASSWORD=${GSI_PASSWORD:-}
+      # GSI_USER / GSI_PASSWORD: the names up to v0.5.3
+      - GSI_FTP_USER=${GSI_FTP_USER:-${GSI_USER:-}}
+      - GSI_FTP_PASSWORD=${GSI_FTP_PASSWORD:-${GSI_PASSWORD:-}}
     # devices:
     #   - "${CLAS_INPUT_DEVICE:-/dev/ttyUSB0}:${CLAS_INPUT_DEVICE:-/dev/ttyUSB0}"
     restart: unless-stopped

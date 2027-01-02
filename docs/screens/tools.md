@@ -52,14 +52,19 @@ A download runs on the server: it goes on when you open another screen or close
 the browser. Cancelling it keeps the files that are complete. The list holds the
 latest 300 files and is empty again after a restart of the server.
 
-- **CORS Stations:** observations of GSI's GEONET in Japan (needs a GSI
-  account).
+- **CORS Stations:** 30 s RINEX of GSI's GEONET in Japan, from 1994 on (needs a
+  GSI SFTP account). Enter the last four characters of the station number.
+  Each day gives two downloads: the observations as GSI publishes them
+  (`ssssddd0.yyd.gz`, Hatanaka-compressed, which Post-processing reads as is)
+  and the navigation data, unpacked to one file for each system (`.yyn` GPS,
+  `.yyg` GLONASS, `.yyq` QZSS, `.yyl` Galileo). GSI makes the files of a day at
+  about 19:20 UTC of the next day.
 - **IGS Products:** products from NASA CDDIS (needs a NASA Earthdata account),
   and the IGS antenna file `igs20.atx` (no account).
 - **QZSS L6:** CLAS (L6D), and MADOCA orbit / clock (L6E, PRN 204 to 207 and
   209 to 211) and ionosphere (L6D, PRN 200 and 201).
 
-Products from CDDIS and GEONET data have not been tested yet.
+Products from CDDIS have not been tested yet.
 
 ### Credentials
 

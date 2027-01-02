@@ -142,7 +142,7 @@ PP and RT presets are namespaced independently.
 
 ### Credential priority (Data Downloader)
 1. `~/.netrc` mount — `/home/mrtk/.netrc` in the container (highest)
-2. `EARTHDATA_USER` / `GSI_USER` env vars
+2. `EARTHDATA_USER` / `GSI_FTP_USER` env vars (`GSI_USER` still works)
 3. `/workspace/.credentials.toml` stored via UI
 
 ### Access token
