@@ -52,19 +52,43 @@ A download runs on the server: it goes on when you open another screen or close
 the browser. Cancelling it keeps the files that are complete. The list holds the
 latest 300 files and is empty again after a restart of the server.
 
-- **CORS Stations:** 30 s RINEX of GSI's GEONET in Japan, from 1994 on (needs a
-  GSI SFTP account). Enter the last four characters of the station number.
-  Each day gives two downloads: the observations as GSI publishes them
-  (`ssssddd0.yyd.gz`, Hatanaka-compressed, which Post-processing reads as is)
-  and the navigation data, unpacked to one file for each system (`.yyn` GPS,
-  `.yyg` GLONASS, `.yyq` QZSS, `.yyl` Galileo). GSI makes the files of a day at
-  about 19:20 UTC of the next day.
+- **CORS Stations:** daily 30 s observations of reference stations. See
+  [CORS Stations](#cors-stations).
 - **IGS Products:** products from NASA CDDIS (needs a NASA Earthdata account),
   and the IGS antenna file `igs20.atx` (no account).
 - **QZSS L6:** CLAS (L6D), and MADOCA orbit / clock (L6E, PRN 204 to 207 and
   209 to 211) and ionosphere (L6D, PRN 200 and 201).
 
 Products from CDDIS have not been tested yet.
+
+### CORS Stations
+
+Choose a network first. What you enter is kept for each network.
+
+| Network | Stations | From | Account |
+|---|---|---|---|
+| [Centipede-RTK](https://www.centipede-rtk.org/) | about 1600, mostly in France | 2022 | none |
+| [GEONET](https://terras.gsi.go.jp/) | about 1300 in Japan | 1994 | GSI SFTP |
+| [IGS](https://igs.org/), from the BKG archive | about 780 worldwide, former ones included | 1992, with gaps in the first years | none |
+
+Check the terms of the network before you publish or pass on its data.
+
+**Centipede-RTK and IGS.** Search the stations by ID or name and choose one or
+more. An ID of 9 characters can also be typed in full, for a station that is not
+in the network's list or if the list cannot be read. A station without data on a
+day is shown as not in the archive.
+
+The observations stay as they are published (`.crx.gz`, or `.yyd.gz` / `.yyd.Z`
+for RINEX 2); Post-processing reads them as is. **Navigation data** adds one file
+a day with the broadcast ephemerides, from the BKG archive. It covers all
+systems, or GPS only on older days that have no RINEX 3 file. Some days in the
+1990s have none.
+
+**GEONET.** Enter the last four characters of the station number. Each day gives
+two downloads: the observations as GSI publishes them (`ssssddd0.yyd.gz`, which
+Post-processing reads as is) and the navigation data, unpacked to one file for
+each system (`.yyn` GPS, `.yyg` GLONASS, `.yyq` QZSS, `.yyl` Galileo). GSI makes
+the files of a day at about 19:20 UTC of the next day.
 
 ### Credentials
 

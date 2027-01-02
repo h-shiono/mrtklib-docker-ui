@@ -22,11 +22,23 @@ const job = (extra: Partial<DownloadJob> = {}): DownloadJob => ({
 let status: DownloaderStatus;
 let posts: { url: string; body: Record<string, unknown> }[];
 let show: ReturnType<typeof vi.spyOn>;
+let stationList: () => Response | Promise<Response>;
+
+const NETWORKS = [
+  { id: 'world', name: 'World', region: 'worldwide', about: 'https://world.test/', first_year: 1991, days_ago: 3 },
+  { id: 'alps', name: 'Alps', region: 'Alps', about: 'https://alps.test/', first_year: 2022, days_ago: 2 },
+];
+const STATIONS = [
+  { id: 'AAAA00FRA', name: 'PEAK', lat: 45, lon: 6, height: 1000 },
+  { id: 'AAAB00FRA', name: 'LAKE', lat: 46, lon: 6, height: 400 },
+  { id: 'BBBB00ITA', name: '', lat: 46, lon: 7, height: 500 },
+];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2027-01-02T04:00:00Z'), shouldAdvanceTime: true });
   status = { jobs: [], files: [] };
   posts = [];
+  stationList = () => Response.json(STATIONS);
   show = vi.spyOn(notifications, 'show').mockReturnValue('id');
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/downloader/status') return Response.json(status);
@@ -37,6 +49,8 @@ beforeEach(() => {
       const path = new URL(url, 'http://x').searchParams.get('path')!;
       return Response.json({ path, parent: null, items: [{ name: 'x.l6', path: `${path}/x.l6`, type: 'file', size: 1, modified: null }] });
     }
+    if (url === '/api/downloader/cors/networks') return Response.json(NETWORKS);
+    if (url.endsWith('/stations')) return stationList();
     posts.push({ url, body: init?.body ? JSON.parse(init.body as string) : {} });
     return Response.json(job());
   }));
@@ -123,6 +137,92 @@ describe('DownloaderPanel forms', () => {
     change('cors', label, value);
     await start('cors');
     expect(posts[0].body.start).toMatch(/^1994-/);
+  });
+
+  async function openNetwork(name: string) {
+    renderPanel('cors', { earthdata: env, gsi: { configured: false, source: null, stored: false } });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    pick('cors', 'Network', name);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+  }
+  /** Choose from the list what a search finds. */
+  function pickStation(text: string, id: string) {
+    const input = form('cors').getByLabelText('Stations', { selector: 'input' });
+    fireEvent.click(input);
+    fireEvent.change(input, { target: { value: text } });
+    const list = document.getElementById(input.getAttribute('aria-controls')!)!;
+    fireEvent.click(within(list).getByRole('option', { name: new RegExp(`^${id}`) }));
+  }
+  const chosenStations = () =>
+    [...document.querySelectorAll('.mantine-TagsInput-pill')].map((pill) => pill.textContent);
+  function typeStation(text: string) {
+    const input = form('cors').getByLabelText('Stations', { selector: 'input' });
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+  }
+
+  it('downloads several stations of a network without an account', async () => {
+    await openNetwork('Alps');
+    expect(form('cors').queryByText('Credentials required')).toBeNull();
+    expect(form('cors').getByRole('button', { name: 'Download' })).toBeDisabled();
+    pickStation('lake', 'AAAB00FRA');
+    pickStation('BBBB', 'BBBB00ITA');
+    typeStation('ZZZZ00FRA'); // not in the list
+    change('cors', 'End date', '2027/01/01');
+    expect(form('cors').getByText('8 files to download')).toBeInTheDocument();
+    fireEvent.click(form('cors').getByRole('checkbox'));
+    expect(form('cors').getByText('6 files to download')).toBeInTheDocument();
+    await start('cors');
+    expect(posts[0]).toEqual({
+      url: '/api/downloader/cors',
+      body: {
+        network: 'alps', stations: ['AAAB00FRA', 'BBBB00ITA', 'ZZZZ00FRA'], navigation: false,
+        start: '2026-12-31', end: '2027-01-01', dest_dir: '/workspace/downloads/cors/alps',
+      },
+    });
+  });
+
+  it('keeps what was entered for each network', async () => {
+    await openNetwork('Alps');
+    pickStation('lake', 'AAAB00FRA');
+    pick('cors', 'Network', 'World');
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(chosenStations()).toEqual([]);
+    expect(form('cors').getByLabelText('Start date')).toHaveValue('2026/12/30');
+    pick('cors', 'Network', 'Alps');
+    expect(chosenStations()).toEqual(['AAAB00FRA']);
+    expect(form('cors').getByLabelText('Start date')).toHaveValue('2026/12/31');
+  });
+
+  it.each([['World', '1991-01-01'], ['Alps', '2026-12-31']])('limits the years to those of the network: %s', async (name, day) => {
+    await openNetwork(name);
+    typeStation('ZZZZ00FRA');
+    change('cors', 'Start date', '1991/01/01');
+    await start('cors');
+    expect(posts[0].body.start).toBe(day);
+  });
+
+  it('says that the station list is still being read', async () => {
+    stationList = () => new Promise<Response>(() => {});
+    await openNetwork('Alps');
+    expect(form('cors').getByPlaceholderText('Reading the station list…')).toBeInTheDocument();
+    typeStation('lake');
+    expect(form('cors').getByText(/still being read/)).toBeInTheDocument();
+  });
+
+  it('takes typed station IDs when the list cannot be read', async () => {
+    stationList = () => Response.json({ detail: 'Could not read the station list: HTTP 503' }, { status: 502 });
+    await openNetwork('Alps');
+    expect(form('cors').getByText(/Could not read the station list: HTTP 503/)).toBeInTheDocument();
+    typeStation('lake');
+    expect(form('cors').getByText(/"lake" is not one station/)).toBeInTheDocument();
+    expect(form('cors').getByRole('button', { name: 'Download' })).toBeDisabled();
+    typeStation('aaab00fra');
+    expect(form('cors').getByRole('button', { name: 'Download' })).toBeEnabled();
+    stationList = () => Response.json(STATIONS);
+    fireEvent.click(form('cors').getByRole('button', { name: 'try again' }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(form('cors').queryByText(/Could not read/)).toBeNull();
   });
 
   it('does not start with the end before the start', () => {

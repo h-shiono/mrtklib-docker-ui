@@ -74,3 +74,34 @@ export const startDownload = ({ path, body }: DownloadRequest) =>
 
 export const cancelDownload = (id: string) =>
   post<DownloadJob>('Could not cancel the download', `/jobs/${id}/cancel`);
+
+/** A CORS network that the backend has a definition of. */
+export interface CorsNetwork {
+  id: string;
+  name: string;
+  region: string;
+  /** Page of the network. */
+  about: string;
+  first_year: number;
+  /** A day this long ago is usually complete. */
+  days_ago: number;
+}
+
+export interface CorsStation {
+  /** 9 characters, e.g. `ABMF00GLP`. */
+  id: string;
+  /** Empty if the network's list has none. */
+  name: string;
+  lat: number;
+  lon: number;
+  height: number;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const resp = await fetch(`${API_BASE}${path}`);
+  if (!resp.ok) throw new Error(await errorDetail(resp));
+  return resp.json();
+}
+
+export const fetchNetworks = () => get<CorsNetwork[]>('/cors/networks');
+export const fetchStations = (network: string) => get<CorsStation[]>(`/cors/networks/${network}/stations`);
