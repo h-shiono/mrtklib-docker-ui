@@ -93,7 +93,20 @@ def test_http_error_leaves_nothing(serve, tmp_path):
     serve(lambda req: httpx.Response(404, content=b"not found"))
     dest = tmp_path / "c.gz"
     entry = _get("https://example.test/c.gz", dest)
-    assert entry["status"] == "failed"
+    assert entry["status"] == "failed" and entry["error"] == "HTTP 404 Not Found"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_file_missing_in_the_archive_is_unavailable(serve, tmp_path):
+    codes = iter([403, 500])
+    serve(lambda req: httpx.Response(next(codes)))
+
+    def get():
+        return asyncio.run(downloader._download_file("https://example.test/d.l6", tmp_path / "d.l6", missing_codes=(403, 404)))
+
+    missing = get()
+    assert missing["status"] == "unavailable" and "HTTP 403" in missing["error"]
+    assert get()["status"] == "failed"  # a server error is still a failure
     assert list(tmp_path.iterdir()) == []
 
 
