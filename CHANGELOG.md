@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Tools → Download → CORS Stations: Centipede-RTK and IGS, next to GEONET. They
   need no account. In all three, stations are found by ID or name in the
   network's own list, several at once, and navigation data is optional (#299).
+- CORS Stations → Find nearby: the stations by distance and on a map, from a
+  position you enter, click, take from the browser's location or read from an
+  observation file (#299).
 - Tools → Download (#298):
   - A range from a start day to an end day, each given as a date or as day of
     year, and for QZSS L6 with its session. The number of files is shown before

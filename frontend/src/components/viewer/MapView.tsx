@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap } from 'react-leaflet';
-import { Button, useMantineColorScheme } from '@mantine/core';
+import { MapContainer, CircleMarker, Tooltip, useMap } from 'react-leaflet';
+import { Button } from '@mantine/core';
 import type { LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { BaseTiles } from './BaseTiles';
 import type { PosEpoch } from './types';
 import { qualityColor, qualityLabel } from '../../utils/quality';
 import { decodeClasSource, formatClasSource } from '../../utils/clasSource';
@@ -34,14 +35,6 @@ interface MapViewProps {
 
 /** Drop null/invalid solutions at (0, 0, 0) so they don't map to "null island". */
 const isValid = (e: PosEpoch) => !(e.lat === 0 && e.lon === 0 && (e.height ?? 0) === 0);
-
-// OpenStreetMap tiles in both themes. Dark mode darkens them with a CSS
-// filter on the tile layer (.mrtk-tiles-dark in index.css) instead of a
-// dark tile service: CARTO's dark_all now answers keyless requests with an
-// "API KEY REQUIRED" image, and this app ships without third-party keys.
-const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 /** Sub-component that fits the map to the data while following */
 function AutoFitBounds({ data, follow }: { data: PosEpoch[]; follow: boolean }) {
@@ -111,8 +104,6 @@ export function MapView({
   color,
   overlay,
 }: MapViewProps) {
-  const { colorScheme } = useMantineColorScheme();
-  const isDark = colorScheme === 'dark';
   // The source the user moved the map away from; follow any other source.
   const [movedKey, setMovedKey] = useState<string | null>(null);
   const follow = movedKey !== fitKey;
@@ -174,13 +165,7 @@ export function MapView({
         preferCanvas={true}
         style={{ height, width: '100%' }}
       >
-        <TileLayer
-          // className is fixed when Leaflet creates the layer; remount on theme change.
-          key={isDark ? 'dark' : 'light'}
-          attribution={TILE_ATTRIBUTION}
-          url={TILE_URL}
-          className={isDark ? 'mrtk-tiles-dark' : undefined}
-        />
+        <BaseTiles />
         <AutoFitBounds data={fitData} follow={follow} />
         <UserMoveListener onMove={onUserMove} />
         {/* The overlay first: the selected stream stays on top */}

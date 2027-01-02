@@ -173,11 +173,15 @@ def test_centipede_station_list():
 
 def test_igs_station_list():
     text = json.dumps({
-        "AAAA00FRA": {"Latitude": "45.5", "Longitude": "-6.25", "Height": "100.5"},
+        "AAAA00FRA": {"Latitude": "45.5", "Longitude": "-6.25", "Height": "100.5", "LastData": str(date.today())},
         "BBBB00FRA": {"Latitude": "", "Longitude": "", "Height": ""},
+        "CCCC00FRA": {"Latitude": "1", "Longitude": "2", "Height": "3", "LastData": "2023-05-03"},
+        "DDDD00FRA": {"Latitude": "1", "Longitude": "2", "Height": "3", "LastData": ""},
+        "EEEE00FRA": {"Latitude": "1", "Longitude": "2", "Height": "3", "LastData": "May 2023"},
     })
-    (station,) = cors_networks.parse_stations(text, IGS)
+    station, *former = cors_networks.parse_stations(text, IGS)
     assert (station.id, station.lat, station.lon, station.height) == ("AAAA00FRA", 45.5, -6.25, 100.5)
+    assert [s.note for s in (station, *former)] == ["", "last data 2023-05-03", "no recent data", ""]
 
 
 HTML = """<table><tr><td colspan="9"><b>電子基準点</b></td></tr>
