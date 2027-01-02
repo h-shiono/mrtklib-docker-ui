@@ -117,6 +117,14 @@ describe('DownloaderPanel forms', () => {
     });
   });
 
+  it.each([['Start date', '1994/03/21'], ['Start year', '1994']])('reaches the first GEONET year by %s', async (label, value) => {
+    renderPanel('cors');
+    change('cors', 'Station (4 characters)', '0200');
+    change('cors', label, value);
+    await start('cors');
+    expect(posts[0].body.start).toMatch(/^1994-/);
+  });
+
   it('does not start with the end before the start', () => {
     renderPanel('igs');
     change('igs', 'End date', '2026/01/01');

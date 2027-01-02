@@ -102,8 +102,9 @@ def test_observations_are_kept_and_navigation_is_unpacked(archive, monkeypatch, 
     first, second, logins = run(archive, monkeypatch, dest)
 
     assert [(e["status"], e["filename"], e["size_bytes"]) for e in first] == [
-        ("completed", "02003500.26d.gz", 3), ("completed", "02003500.26N.tar.gz", 10),
+        ("completed", "02003500.26d.gz", 3), ("completed", "02003500.26n, .26g", 10),
     ]
+    assert first[1]["dest"] == str(dest / "02003500.26n")  # not the archive, which is not kept
     assert first[0]["url"] == "sftp://127.0.0.1/data/GRJE_4.01/2026/350/02003500.26d.gz"
     assert names(dest) == ["02003500.26d.gz", "02003500.26g", "02003500.26n"]
     assert (dest / "02003500.26g").read_bytes() == b"glonass"

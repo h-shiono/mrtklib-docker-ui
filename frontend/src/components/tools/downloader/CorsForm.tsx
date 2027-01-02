@@ -12,6 +12,8 @@ const DEFAULT_DAYS_AGO = 2;
 // Observations and navigation data
 const FILES_PER_DAY = 2;
 
+const FIRST_YEAR = 1994;
+
 /** Reference stations. GEONET is the only network until #299. */
 export function CorsForm({ run, credential, onOpenCredentials }: {
   run: RunDownload;
@@ -34,7 +36,7 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
             maxLength={4}
           />
         </FormRow>
-        <RangeRows value={range} minYear={2000} onChange={setRange} />
+        <RangeRows value={range} minYear={FIRST_YEAR} onChange={setRange} />
         <DestinationRow value={destDir} onChange={setDestDir} />
       </Stack>
 

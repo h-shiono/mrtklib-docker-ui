@@ -520,7 +520,13 @@ async def _geonet_nav(client: GeonetClient, target: StationDay, dest_dir: Path) 
                 nav_part.replace(dest_dir / nav_name)
             finally:
                 _discard(nav_part)
-        entry["size_bytes"] = sum(map(len, files.values()))
+        # Name what is there now: the archive itself is not kept
+        first, *others = reversed(files)
+        entry.update(
+            filename=", ".join([first, *(Path(other).suffix for other in others)]),
+            dest=str(dest_dir / first),
+            size_bytes=sum(map(len, files.values())),
+        )
 
     gps = f"{target.stem}.{target.day:%y}n"
     return await _geonet_file(dest_dir, target.nav_names, (gps, f"{gps}.gz"), fetch)
