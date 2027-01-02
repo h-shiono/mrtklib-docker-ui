@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+- Tools → Credentials: a page for the download accounts. Saved ones can be
+  replaced or deleted, and those set in `.netrc` or environment variables are
+  shown as in use (#298).
+
+### Changed
+- Tools → Download: each source (CORS Stations, IGS Products, QZSS L6) is now an
+  item of the sidebar, with its form on the left and the results on the right.
+  Files appear there one by one while a download runs, and the forms keep what
+  was entered while another tool is open (#298).
+
 ### Fixed
 - Data Downloader:
   - A failed download was reported as complete in green. The notification now

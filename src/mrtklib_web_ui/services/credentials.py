@@ -24,55 +24,49 @@ ENV_MAP = {
 }
 
 
+def _read_env(service: str) -> tuple[str, str] | None:
+    if service not in ENV_MAP:
+        return None
+    user, password = (os.getenv(name) for name in ENV_MAP[service])
+    return (user, password) if user and password else None
+
+
+def _read_stored(service: str) -> tuple[str, str] | None:
+    """The credentials saved from the UI, whether or not they are the ones in use."""
+    if not CRED_FILE.exists():
+        return None
+    import tomllib
+    try:
+        with open(CRED_FILE, "rb") as f:
+            svc = tomllib.load(f).get(service, {})
+        if svc.get("username") and svc.get("password"):
+            return (svc["username"], svc["password"])
+    except Exception:
+        pass
+    return None
+
+
 def get_credential(service: str) -> tuple[str, str] | None:
     """Get credentials for a service. Priority: .netrc > env > stored."""
-    # 1. Check .netrc
-    netrc_cred = _read_netrc(service)
-    if netrc_cred:
-        return netrc_cred
-
-    # 2. Check env vars
-    if service in ENV_MAP:
-        u = os.getenv(ENV_MAP[service][0])
-        p = os.getenv(ENV_MAP[service][1])
-        if u and p:
-            return (u, p)
-
-    # 3. Check stored credentials
-    if CRED_FILE.exists():
-        import tomllib
-        try:
-            with open(CRED_FILE, "rb") as f:
-                stored = tomllib.load(f)
-            svc = stored.get(service, {})
-            if svc.get("username") and svc.get("password"):
-                return (svc["username"], svc["password"])
-        except Exception:
-            pass
-
-    return None
+    return _read_netrc(service) or _read_env(service) or _read_stored(service)
 
 
 def get_credential_source(service: str) -> str | None:
     """Get the source of credentials without returning actual values."""
-    if _read_netrc(service):
+    netrc_cred = _read_netrc(service)
+    env_cred = _read_env(service)
+    # setup_netrc_from_env() copies the variables to .netrc on start: name the
+    # place the user set them in.
+    if netrc_cred and netrc_cred != env_cred:
         return "netrc"
-    if service in ENV_MAP:
-        u = os.getenv(ENV_MAP[service][0])
-        p = os.getenv(ENV_MAP[service][1])
-        if u and p:
-            return "env"
-    if CRED_FILE.exists():
-        import tomllib
-        try:
-            with open(CRED_FILE, "rb") as f:
-                stored = tomllib.load(f)
-            svc = stored.get(service, {})
-            if svc.get("username") and svc.get("password"):
-                return "stored"
-        except Exception:
-            pass
-    return None
+    if env_cred:
+        return "env"
+    return "stored" if _read_stored(service) else None
+
+
+def has_stored_credential(service: str) -> bool:
+    """True if the UI saved credentials, also when .netrc or env override them."""
+    return _read_stored(service) is not None
 
 
 def save_credential(service: str, username: str, password: str) -> None:

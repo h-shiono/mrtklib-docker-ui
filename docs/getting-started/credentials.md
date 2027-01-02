@@ -1,11 +1,11 @@
 # Credentials
 
-The Data Downloader (in **Tools**) needs an account for two of its sources:
+The downloads in **Tools** need an account for two of their sources:
 
 | Source | Account |
 |---|---|
 | IGS products | NASA Earthdata |
-| GSI CORS data | GSI (FTP) |
+| CORS Stations (GEONET) | GSI (FTP) |
 | QZSS L6D / L6E, IGS antenna file | None |
 
 It looks for credentials in three places, and the first one found wins:
@@ -23,8 +23,8 @@ It looks for credentials in three places, and the first one found wins:
     GSI_PASSWORD=your_password
     ```
 
-3. **The UI**: credentials entered in the Data Downloader are stored in
-   `/workspace/.credentials.toml`.
+3. **The UI**: credentials entered in **Tools → Credentials** are stored in
+   `/workspace/.credentials.toml`. They can be replaced or deleted there.
 
 Stored credentials are not encrypted. Whoever can read `/workspace` on the
 host can read them; see the

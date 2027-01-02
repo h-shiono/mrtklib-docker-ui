@@ -95,4 +95,4 @@ The MRTKLIB version the image builds is pinned in `.mrtklib-version`.
 
 - [Data and volumes](data.md): where inputs and outputs live.
 - [Serial devices](serial.md): connect a receiver.
-- [Credentials](credentials.md): for the Data Downloader.
+- [Credentials](credentials.md): for the downloads in Tools.

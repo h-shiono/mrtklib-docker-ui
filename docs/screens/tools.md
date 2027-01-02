@@ -6,10 +6,11 @@ Tools holds one-shot jobs, in a sidebar:
 |---|---|
 | Conversion | [RINEX Converter](#rinex-converter), [Hatanaka (CRX)](#hatanaka-crx) |
 | Utilities | [Time Converter](#time-converter) |
-| Data | [Downloader](#downloader) |
+| Download | [CORS Stations, IGS Products, QZSS L6](#download), [Credentials](#credentials) |
 | AI | [AI Settings](#ai-settings) |
 
-A conversion keeps running, with its log, while another tool is open.
+A conversion keeps running, with its log, while another tool is open. The
+download forms keep what you entered.
 
 ## RINEX Converter
 
@@ -33,16 +34,26 @@ Compresses RINEX to CRX, or decompresses CRX to RINEX, with optional gzip
 Converts both ways between calendar date / UTC, GPS week and time of week, and
 day of year / session.
 
-## Downloader
+## Download
 
-Downloads data into `/workspace/downloads/`:
+Downloads data into `/workspace/downloads/`. Choose a source in the sidebar and
+set it up on the left. The right side lists every file asked for since the
+server started, with its size, its status and, if it failed, the reason.
 
-- QZSS L6 files: CLAS (L6D), and MADOCA orbit / clock (L6E, PRN 204 to 207 and
+- **CORS Stations:** observations of GSI's GEONET in Japan (needs a GSI
+  account).
+- **IGS Products:** products from NASA CDDIS (needs a NASA Earthdata account),
+  and the IGS antenna file `igs20.atx` (no account).
+- **QZSS L6:** CLAS (L6D), and MADOCA orbit / clock (L6E, PRN 204 to 207 and
   209 to 211) and ionosphere (L6D, PRN 200 and 201).
-- The latest IGS antenna file (`igs20.atx`).
-- IGS products (needs a NASA Earthdata account) and GSI CORS data (needs a GSI
-  account). See [Credentials](../getting-started/credentials.md). These two
-  have not been tested yet.
+
+Products from CDDIS and GEONET data have not been tested yet.
+
+### Credentials
+
+Shows which accounts are set, and saves, replaces or deletes them. Accounts set
+in `.netrc` or in environment variables take priority and cannot be changed
+here. See [Credentials](../getting-started/credentials.md).
 
 ## AI Settings
 

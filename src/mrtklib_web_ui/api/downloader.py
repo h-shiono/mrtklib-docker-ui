@@ -16,6 +16,7 @@ from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_within
 from mrtklib_web_ui.services.credentials import (
     get_credential,
     get_credential_source,
+    has_stored_credential,
     save_credential,
     delete_credential,
 )
@@ -25,9 +26,10 @@ router = APIRouter()
 
 DOWNLOADS_DIR = WORKSPACE_ROOT / "downloads"
 
-# In-memory download history (last 50)
+# In-memory download history. One request can ask for 216 files: a day of
+# MADOCA, all sessions and PRNs.
 _download_history: list[dict[str, Any]] = []
-MAX_HISTORY = 50
+MAX_HISTORY = 300
 
 GPS_EPOCH = date(1980, 1, 6)
 
@@ -193,6 +195,8 @@ async def get_credentials() -> dict[str, dict[str, Any]]:
         result[svc] = {
             "configured": source is not None,
             "source": source,
+            # Saved in the UI, even if .netrc or the environment override it
+            "stored": has_stored_credential(svc),
         }
     return result
 
