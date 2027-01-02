@@ -70,3 +70,31 @@ def test_failed_write_keeps_existing_file(cred_file, monkeypatch):
 
     assert credentials.get_credential("earthdata") == ("alice", "secret")
     assert not list(cred_file.parent.glob(f".{cred_file.name}.*.tmp"))
+
+
+def test_source_names_where_the_user_set_them(cred_file, monkeypatch):
+    assert credentials.get_credential_source("earthdata") is None
+    credentials.save_credential("earthdata", "alice", "stored")
+    assert credentials.get_credential_source("earthdata") == "stored"
+
+    monkeypatch.setenv("EARTHDATA_USER", "alice")
+    monkeypatch.setenv("EARTHDATA_PASSWORD", "env")
+    assert credentials.get_credential_source("earthdata") == "env"
+    assert credentials.get_credential("earthdata") == ("alice", "env")
+
+    # setup_netrc_from_env() copied the variables: still set in the environment
+    monkeypatch.setattr(credentials, "_read_netrc", lambda service: ("alice", "env"))
+    assert credentials.get_credential_source("earthdata") == "env"
+
+    monkeypatch.setattr(credentials, "_read_netrc", lambda service: ("alice", "netrc"))
+    assert credentials.get_credential_source("earthdata") == "netrc"
+    assert credentials.get_credential("earthdata") == ("alice", "netrc")
+
+
+def test_an_overridden_stored_credential_is_still_reported(cred_file, monkeypatch):
+    assert not credentials.has_stored_credential("gsi")
+    credentials.save_credential("gsi", "bob", "pw")
+    monkeypatch.setattr(credentials, "_read_netrc", lambda service: ("carol", "netrc"))
+    assert credentials.has_stored_credential("gsi")
+    credentials.delete_credential("gsi")
+    assert not credentials.has_stored_credential("gsi")

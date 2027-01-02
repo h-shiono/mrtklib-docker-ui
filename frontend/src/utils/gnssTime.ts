@@ -131,3 +131,12 @@ export function doyToGpsTime(year: number, doy: number, hour: number): Date {
   const janFirst = new Date(Date.UTC(year, 0, 1));
   return new Date(janFirst.getTime() + (doy - 1) * 86400000 + hour * 3600000);
 }
+
+/** UTC year and day of year, `daysAgo` days before today (UTC). Archives are
+ *  organised by GPS/UTC day, and a product for today does not exist yet. */
+export function utcYearDoy(daysAgo: number): { year: number; doy: number } {
+  const now = new Date();
+  const day = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - daysAgo * 86_400_000;
+  const year = new Date(day).getUTCFullYear();
+  return { year, doy: Math.round((day - Date.UTC(year, 0, 1)) / 86_400_000) + 1 };
+}

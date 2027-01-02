@@ -53,7 +53,9 @@ import { MaskedPathInput } from './components/common/MaskedPathInput';
 import { NtripPathFields } from './components/common/NtripPathFields';
 import { randomUUID } from './utils/uuid';
 import { GnssTimeConverter } from './components/tools/GnssTimeConverter';
-import { DataDownloader } from './components/tools/DataDownloader';
+import { useDownloadCredentials, type DownloadSource } from './components/tools/downloader/api';
+import { CredentialsPanel } from './components/tools/downloader/CredentialsPanel';
+import { DownloaderPanel } from './components/tools/downloader/DownloaderPanel';
 import { ToolsSidebar } from './components/tools/ToolsSidebar';
 import { AiSettingsPanel } from './components/tools/AiSettingsPanel';
 import { configToBackend } from './utils/configToBackend';
@@ -1500,6 +1502,12 @@ const PRIMARY_MODES = [
 
 /** The Tools entries that are converters (Tools → Conversion). */
 const isConverter = (id: string): id is ConvertTool => id === 'convbin' || id === 'hatanaka';
+/** Tools sidebar items that are forms of the one Downloader panel. */
+const DOWNLOAD_TOOLS: Partial<Record<string, DownloadSource>> = {
+  'download-cors': 'cors',
+  'download-igs': 'igs',
+  'download-qzss': 'qzss',
+};
 
 const SECONDARY_VIEWS = [
   { value: 'stream-relay', label: 'Streams' },
@@ -1591,6 +1599,9 @@ function App() {
     setConversionTool(selectedTool);
   }
   const showConversion = isConverter(selectedTool);
+  const downloadSource = DOWNLOAD_TOOLS[selectedTool] ?? null;
+  const { credentials, refresh: refreshCredentials } = useDownloadCredentials();
+  const openCredentials = useCallback(() => setSelectedTool('credentials'), [setSelectedTool]);
 
   const apiHealth = useApiHealth();
   // Live processes per source, for the header dots (#202).
@@ -1735,14 +1746,17 @@ function App() {
         </div>
         <div style={{ display: activeTab === 'tools' ? 'flex' : 'none', width: '100%', height: SCREEN_HEIGHT, overflow: 'hidden', border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)', background: 'var(--mantine-color-default)' }}>
           <div style={{ width: 160, flexShrink: 0, borderRight: '1px solid var(--mantine-color-default-border)', overflowY: 'auto' }}>
-            <ToolsSidebar selected={selectedTool} onSelect={setSelectedTool} aiConfigured={aiConfigured} />
+            <ToolsSidebar selected={selectedTool} onSelect={setSelectedTool} aiConfigured={aiConfigured} credentials={credentials} />
           </div>
           <div style={{ flex: 1, minWidth: 0, display: showConversion ? undefined : 'none' }}>
             <ConversionPanel tool={conversionTool} onBusyChange={setConversionBusy} />
           </div>
-          <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '1.5rem 2rem', display: showConversion ? 'none' : undefined }}>
+          <div style={{ flex: 1, minWidth: 0, display: downloadSource ? undefined : 'none' }}>
+            <DownloaderPanel source={downloadSource} credentials={credentials} onOpenCredentials={openCredentials} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '1.5rem 2rem', display: showConversion || downloadSource ? 'none' : undefined }}>
             {selectedTool === 'time-converter' && <GnssTimeConverter />}
-            {selectedTool === 'downloader' && <DataDownloader />}
+            {selectedTool === 'credentials' && <CredentialsPanel credentials={credentials} onChanged={refreshCredentials} />}
             {selectedTool === 'ai-settings' && <AiSettingsPanel onSettingsSaved={refreshAiConfigured} />}
           </div>
         </div>

@@ -60,7 +60,8 @@ mrtklib-docker-ui/
 │   ├── App.tsx        # Shell, header mode switch, PP panel
 │   ├── components/
 │   │   ├── common/    # OptionLabel, MaskedPathInput
-│   │   ├── tools/     # Time Converter, Data Downloader, AI Settings
+│   │   ├── tools/     # Time Converter, AI Settings; downloader/ (sources,
+│   │   │              #   results, credentials)
 │   │   ├── viewer/    # PP Result Viewer (Chart, 2D plot, Map)
 │   │   ├── obsViewer/ # Observation QC charts
 │   │   └── ...        # Feature components (flat)
@@ -85,8 +86,8 @@ The header has a mode switch for the two primary modes,
 **Real-time | Post-processing**, and separate header buttons for
 **Streams** (Multi-Stream, CLAS to RTCM3; per stream Messages / Receiver /
 Console / Log) | **Monitor** |
-**Tools** (Conversion: RINEX Converter, Hatanaka; Time Converter, Data
-Downloader, AI Settings). One-shot file tools (ssr2obs, dump, l6extract, ...)
+**Tools** (Conversion: RINEX Converter, Hatanaka; Time Converter; Download:
+CORS Stations, IGS Products, QZSS L6, Credentials; AI Settings). One-shot file tools (ssr2obs, dump, l6extract, ...)
 belong in Tools too.
 
 Real-time and Post-processing use `ConsoleFrame`: a collapsible
@@ -94,7 +95,8 @@ Config column (left) and a Workspace column (right: Chart / Solution /
 Console / Trace sub-tabs). The config panels use a section rail + form
 layout like VS Code Settings. Tools uses `ToolsSidebar` + panel; the
 Conversion panel stays mounted while another tool is open, so a running
-conversion keeps its log.
+conversion keeps its log. The Downloader panel stays mounted too: its forms
+keep what was entered.
 
 ### Form layout convention
 All config panels use **label-left / input-right** through the shared

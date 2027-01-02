@@ -31,5 +31,5 @@ at them too.
 
 To use a newer version of a file, put it in your `/data` directory and pick it
 in the file browser. For `igs20.atx`,
-[Tools → Downloader](../screens/tools.md#downloader) fetches the latest one
+[Tools → IGS Products](../screens/tools.md#download) fetches the latest one
 into `/workspace/downloads/atx/`.
