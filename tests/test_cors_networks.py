@@ -90,6 +90,31 @@ def test_files_of_a_day_share_one_listing(serve, tmp_path):
     assert urls == []
 
 
+def test_requests_to_an_archive_keep_its_delay(serve, tmp_path, monkeypatch):
+    clock = [1000.0]
+    started = []
+
+    async def sleep(seconds):
+        clock[0] += seconds
+
+    monkeypatch.setattr(cors_networks, "_next_turn", {})
+    monkeypatch.setattr(cors_networks.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(cors_networks.asyncio, "sleep", sleep)
+    a, b = (f"{s}00FRA_S_20263500000_01D_30S_MO.crx.gz" for s in ("AAAA", "BBBB"))
+    (tmp_path / b).write_bytes(b"there")
+
+    def handler(request):
+        started.append(clock[0] - 1000)
+        return listing(a, b) if request.url.path.endswith("/") else httpx.Response(200, content=b"data")
+
+    serve(handler)
+    fetch(tmp_path, (CENTIPEDE, DAY, "AAAA00FRA"), (CENTIPEDE, DAY, "BBBB00FRA"))
+    assert started == [0, 9]  # the listing and one file; the other one needs no request
+    (tmp_path / a).unlink()
+    fetch(tmp_path, (CENTIPEDE, DAY, "AAAA00FRA"))  # another download
+    assert started == [0, 9, 18, 27]
+
+
 def test_listings_of_a_long_range_are_not_all_kept(serve):
     serve(lambda r: listing("a.gz"))
 
@@ -183,6 +208,7 @@ def test_request_counts_stations_and_navigation(client):
     ({"stations": ["{yyyy}0FRA"]}, 422),
     ({"dest_dir": "/workspace/../etc"}, 403),
     ({"start": "2024-12-18"}, 400),
+    ({"network": "centipede", "start": "2026-11-01"}, 400),  # 144 files
 ])
 def test_bad_requests(client, change, status):
     assert client.post("/api/downloader/cors", json={**REQUEST, **change}).status_code == status
@@ -206,4 +232,6 @@ def test_network_list(client):
     found = {n["id"]: n for n in client.get("/api/downloader/cors/networks").json()}
     assert set(found) == {"centipede", "igs"}
     assert found["igs"]["first_year"] == 1992
+    assert found["centipede"]["terms"] == "https://www.centipede-rtk.org/terms-conditions"
+    assert (found["centipede"]["delay_s"], found["centipede"]["max_files"]) == (9, 100)
     assert client.get("/api/downloader/cors/networks/nowhere/stations").status_code == 404

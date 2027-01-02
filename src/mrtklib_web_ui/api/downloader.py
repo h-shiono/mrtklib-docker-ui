@@ -348,9 +348,9 @@ def _start_files(label: str, dest_dir: Path, remote: list[RemoteFile]) -> dict[s
     ])
 
 
-def _check_count(files: int) -> None:
-    if files > MAX_FILES:
-        raise HTTPException(400, f"{files} files are too many for one download (at most {MAX_FILES})")
+def _check_count(files: int, limit: int = MAX_FILES) -> None:
+    if files > limit:
+        raise HTTPException(400, f"{files} files are too many for one download (at most {limit})")
 
 
 def _start(
@@ -473,7 +473,9 @@ async def download_igs_products(body: IgsProductRequest) -> dict[str, Any]:
 async def cors_network_list() -> list[dict[str, Any]]:
     """The networks with a public archive (GEONET has its own endpoint)."""
     return [
-        {"id": key, **network.model_dump(include={"name", "region", "about", "first_year", "days_ago"})}
+        {"id": key, **network.model_dump(include={
+            "name", "region", "about", "terms", "notice", "first_year", "days_ago", "delay_s", "max_files",
+        })}
         for key, network in cors_networks.networks().items()
     ]
 
@@ -505,7 +507,7 @@ async def download_cors(body: CorsRequest) -> dict[str, Any]:
     dest_dir = _dest_dir(body.dest_dir)
     stations = list(dict.fromkeys(body.stations))
     days = body.each_day()
-    _check_count(len(days) * (len(stations) + body.navigation))
+    _check_count(len(days) * (len(stations) + body.navigation), network.max_files)
     listings = Listings()
     fetches: list[download_jobs.Fetch] = []
     for day in days:
@@ -523,7 +525,10 @@ async def _archive_file(
     try:
         # One that is there is skipped without asking the archive
         present = (p.name for p in dest_dir.iterdir()) if dest_dir.is_dir() else ()
-        name = archive.find(present, day, station) or await listings.find(archive, day, station)
+        name = archive.find(present, day, station)
+        if name is None:
+            name = await listings.find(archive, day, station)
+            await cors_networks.wait_turn(archive)
     except (cors_networks.NotInArchive, httpx.HTTPError, OSError, ValueError) as e:
         entry = _new_entry(dest_dir / f"{station or archive.name} {day}", f"{url}/")
         missing = isinstance(e, cors_networks.NotInArchive)

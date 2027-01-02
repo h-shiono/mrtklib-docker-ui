@@ -25,8 +25,8 @@ let show: ReturnType<typeof vi.spyOn>;
 let stationList: () => Response | Promise<Response>;
 
 const NETWORKS = [
-  { id: 'world', name: 'World', region: 'worldwide', about: 'https://world.test/', first_year: 1991, days_ago: 3 },
-  { id: 'alps', name: 'Alps', region: 'Alps', about: 'https://alps.test/', first_year: 2022, days_ago: 2 },
+  { id: 'world', name: 'World', region: 'worldwide', about: 'https://world.test/', terms: null, notice: null, first_year: 1991, days_ago: 3, delay_s: 0, max_files: 1000 },
+  { id: 'alps', name: 'Alps', region: 'Alps', about: 'https://alps.test/', terms: 'https://alps.test/terms', notice: 'Name Alps as the source.', first_year: 2022, days_ago: 2, delay_s: 9, max_files: 100 },
 ];
 const STATIONS = [
   { id: 'AAAA00FRA', name: 'PEAK', lat: 45, lon: 6, height: 1000 },
@@ -180,6 +180,20 @@ describe('DownloaderPanel forms', () => {
         start: '2026-12-31', end: '2027-01-01', dest_dir: '/workspace/downloads/cors/alps',
       },
     });
+  });
+
+  it('shows the terms of a network and keeps to its limit', async () => {
+    await openNetwork('Alps');
+    expect(form('cors').getByRole('link', { name: 'Terms and conditions' })).toHaveAttribute('href', 'https://alps.test/terms');
+    expect(form('cors').getByText(/Name Alps as the source\./)).toHaveTextContent('one file every 9 s');
+    typeStation('ZZZZ00FRA');
+    change('cors', 'Start date', '2026/11/12'); // 50 days, 2 files each
+    change('cors', 'End date', '2026/12/31');
+    expect(form('cors').getByText('100 files to download')).toBeInTheDocument();
+    expect(form('cors').getByRole('button', { name: 'Download' })).toBeEnabled();
+    change('cors', 'End date', '2027/01/01');
+    expect(form('cors').getByText('102 files to download, at most 100 at once')).toBeInTheDocument();
+    expect(form('cors').getByRole('button', { name: 'Download' })).toBeDisabled();
   });
 
   it('keeps what was entered for each network', async () => {

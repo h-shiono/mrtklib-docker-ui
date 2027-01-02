@@ -47,6 +47,7 @@ class Archive(BaseModel):
     name: str
     base: HttpsUrl
     names: tuple[str, ...]
+    delay_s: float = 0
 
     def day_url(self, day: date) -> str:
         """The directory of a day."""
@@ -83,6 +84,9 @@ class Network(Archive):
     first_year: int
     days_ago: int
     stations: StationSource
+    terms: HttpsUrl | None = None
+    notice: str | None = None
+    max_files: int = 1000
 
 
 class Station(BaseModel):
@@ -128,6 +132,20 @@ def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True)
 
 
+# When the next request to an archive may start, by base URL; for all downloads
+_next_turn: dict[str, float] = {}
+
+
+async def wait_turn(archive: Archive) -> None:
+    """Wait until the archive's delay since the last request has passed."""
+    if not archive.delay_s:
+        return
+    now = time.monotonic()
+    turn = max(now, _next_turn.get(archive.base, now))
+    _next_turn[archive.base] = turn + archive.delay_s
+    await asyncio.sleep(turn - now)
+
+
 # Links to files. Other links (sorting, parent directory) have a `?` or `/`.
 _LINK = re.compile(r'href="([A-Za-z0-9_][A-Za-z0-9._-]*)"', re.IGNORECASE)
 
@@ -146,6 +164,7 @@ class Listings:
         """Names in the directory of a day; empty if the archive has no such day."""
         url = f"{archive.day_url(day)}/"
         if url not in self._days:
+            await wait_turn(archive)
             try:
                 async with _client() as client:
                     text = await _get_text(client, url)

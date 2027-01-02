@@ -44,7 +44,7 @@ failed, the reason. **Open folder** shows the destination.
 The range goes from the start day to the end day, both included. Days are UTC,
 entered as a date or as year and day of year (DoY). QZSS L6 has a file for each
 hour, so its start and end also have a session, `a` (00 h) to `x` (23 h); choose
-`a` to `x` for a whole day. One download takes up to 1000 files. Files that are
+`a` to `x` for a whole day. One download takes up to 1000 files (100 for Centipede-RTK). Files that are
 already in the destination are skipped, except `igs20.atx`, which **Update
 igs20.atx** always fetches again.
 
@@ -72,6 +72,16 @@ Choose a network first. What you enter is kept for each network.
 | [IGS](https://igs.org/), from the BKG archive | about 780 worldwide, former ones included | 1992, with gaps in the first years | none |
 
 Check the terms of the network before you publish or pass on its data.
+
+!!! note "Centipede-RTK"
+    Read its [terms and conditions](https://www.centipede-rtk.org/terms-conditions)
+    before you download. Name Centipede-RTK as the source in anything you
+    publish; its [RINEX files](https://docs.centipede-rtk.org/rinex.html) are
+    under CC BY 4.0. Offensive military and other harmful uses are forbidden, and
+    so is resale or redistribution that competes with Centipede-RTK.
+
+    To spare its server, one download takes up to 100 files, and the archive is
+    asked for one file every 9 seconds.
 
 **Centipede-RTK and IGS.** Search the stations by ID or name and choose one or
 more. An ID of 9 characters can also be typed in full, for a station that is not

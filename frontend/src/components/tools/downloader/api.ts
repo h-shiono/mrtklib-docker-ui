@@ -82,9 +82,16 @@ export interface CorsNetwork {
   region: string;
   /** Page of the network. */
   about: string;
+  terms: string | null;
+  /** What users must know of the terms. */
+  notice: string | null;
   first_year: number;
   /** A day this long ago is usually complete. */
   days_ago: number;
+  /** Seconds between two requests to the archive. */
+  delay_s: number;
+  /** Of one download. */
+  max_files: number;
 }
 
 export interface CorsStation {

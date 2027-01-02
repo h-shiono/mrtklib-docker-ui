@@ -9,6 +9,9 @@
 # first_year  first year of the archive
 # days_ago    a day that is usually complete, the default in the form
 # about       page of the network
+# terms       its terms of use, and in notice what users must know of them
+# delay_s     seconds between two requests to the archive
+# max_files   files of one download
 #
 # Archives checked on 2027-01-02.
 
@@ -22,6 +25,16 @@ days_ago = 2
 # A base that came up during the day has a later start time than 0000
 names = ["{station}_[RS]_{yyyy}{ddd}????_01D_30S_MO.crx.gz"]
 stations = { url = "https://renag.resif.fr/pub/centipede_30s/info.csv", format = "centipede-csv" }
+# The service is for users who have read the terms
+terms = "https://www.centipede-rtk.org/terms-conditions"
+notice = """
+Read the terms before you download. Name Centipede-RTK as the source when you \
+publish. Offensive military and other harmful uses are forbidden, and so is \
+resale or redistribution that competes with Centipede-RTK."""
+# The server asks robots for 9 s (robots.txt, 2027-01-02). A download that a user
+# starts is not a robot, but a long one is the same load.
+delay_s = 9
+max_files = 100
 
 [igs]
 name = "IGS"

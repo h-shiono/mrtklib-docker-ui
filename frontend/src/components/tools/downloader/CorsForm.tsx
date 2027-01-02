@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Anchor, Checkbox, Select, Stack, Text, TextInput } from '@mantine/core';
 import { FormRow } from '../../common/FormRow';
 import { SectionHeader } from '../../common/SectionHeader';
-import { fetchNetworks, fetchStations, type CorsNetwork, type CorsStation, type CredentialStatus } from './api';
+import { fetchNetworks, fetchStations, MAX_FILES, type CorsNetwork, type CorsStation, type CredentialStatus } from './api';
 import { CredentialsAlert, RangeRows, DestinationRow, DownloadRow, type RunDownload } from './formParts';
 import { countDays, singleDay, type DownloadRange } from './range';
 import { StationsInput } from './StationsInput';
@@ -16,6 +16,10 @@ const GEONET: CorsNetwork = {
   first_year: 1994,
   // The daily file of a day is made at about 19:20 UTC of the next day
   days_ago: 2,
+  terms: null,
+  notice: null,
+  delay_s: 0,
+  max_files: MAX_FILES,
 };
 
 interface FormValues {
@@ -104,7 +108,11 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
         <FormRow label="">
           <Text size="xs" c="dimmed">
             {network.region}.{' '}
-            <Anchor href={network.about} target="_blank" rel="noreferrer" size="xs">About the network</Anchor>
+            <Anchor href={network.terms ?? network.about} target="_blank" rel="noreferrer" size="xs">
+              {network.terms ? 'Terms and conditions' : 'About the network'}
+            </Anchor>
+            {network.notice && <><br />{network.notice}</>}
+            {network.delay_s > 0 && <> The archive is asked for one file every {network.delay_s} s.</>}
           </Text>
         </FormRow>
         {isGeonet ? (
@@ -146,6 +154,7 @@ export function CorsForm({ run, credential, onOpenCredentials }: {
 
       <DownloadRow
         count={countDays(range) * filesPerDay}
+        max={network.max_files}
         run={run}
         {...(isGeonet ? {
           disabled: !credential?.configured || form.station.length < 4,
