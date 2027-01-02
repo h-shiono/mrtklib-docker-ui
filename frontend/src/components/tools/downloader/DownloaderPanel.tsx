@@ -31,7 +31,7 @@ export function DownloaderPanel({ source, credentials, onOpenCredentials }: {
 
   const heading = source && HEADING[source];
   const forms: Record<DownloadSource, React.ReactNode> = {
-    cors: <CorsForm run={run} credential={credentials?.gsi} onOpenCredentials={onOpenCredentials} />,
+    cors: <CorsForm run={run} shown={source === 'cors'} credentials={credentials} onOpenCredentials={onOpenCredentials} />,
     igs: <IgsForm run={run} credential={credentials?.earthdata} onOpenCredentials={onOpenCredentials} />,
     qzss: <QzssForm run={run} />,
   };

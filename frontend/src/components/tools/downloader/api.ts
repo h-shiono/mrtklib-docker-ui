@@ -75,7 +75,7 @@ export const startDownload = ({ path, body }: DownloadRequest) =>
 export const cancelDownload = (id: string) =>
   post<DownloadJob>('Could not cancel the download', `/jobs/${id}/cancel`);
 
-/** A CORS network that the backend has a definition of. */
+/** A CORS network, as services/cors_networks.toml defines it. */
 export interface CorsNetwork {
   id: string;
   name: string;
@@ -92,16 +92,25 @@ export interface CorsNetwork {
   delay_s: number;
   /** Of one download. */
   max_files: number;
+  /** Characters of a station ID. */
+  id_length: number;
+  /** The account the archive needs. */
+  account: 'gsi' | null;
+  /** Each station has navigation files; otherwise there is one a day for all. */
+  station_navigation: boolean;
 }
 
 export interface CorsStation {
-  /** 9 characters, e.g. `ABMF00GLP`. */
+  /** E.g. `ABMF00GLP`, GEONET `0200`. */
   id: string;
   /** Empty if the network's list has none. */
   name: string;
-  lat: number;
-  lon: number;
-  height: number;
+  /** More to find it by: GEONET has the prefecture and the full number. */
+  detail: string;
+  /** Null for a station whose list gives no position. */
+  lat: number | null;
+  lon: number | null;
+  height: number | null;
 }
 
 async function get<T>(path: string): Promise<T> {

@@ -6,15 +6,17 @@ import io
 import tarfile
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
+from urllib.parse import urlsplit
 
 import asyncssh
 import pytest
 
 from mrtklib_web_ui.api import downloader
-from mrtklib_web_ui.services import gsi_sftp
+from mrtklib_web_ui.services import cors_networks, gsi_sftp
 from mrtklib_web_ui.services.gsi_sftp import GeonetClient, StationDay
 
-DAY = StationDay("0200", date(2026, 12, 16))
+GEONET = cors_networks.networks()["geonet"]
+DAY = StationDay(GEONET, "0200", date(2026, 12, 16))
 HOST_KEY = asyncssh.generate_private_key("ssh-ed25519")
 
 
@@ -166,6 +168,10 @@ def test_another_host_key_gets_no_password(archive, monkeypatch, tmp_path):
     )
     assert "host key" in first[0]["error"]
     assert logins == []
+
+
+def test_the_definition_is_for_the_server_of_the_host_key():
+    assert urlsplit(GEONET.base).netloc == gsi_sftp.HOST
 
 
 def test_the_shipped_host_key_is_the_documented_one():

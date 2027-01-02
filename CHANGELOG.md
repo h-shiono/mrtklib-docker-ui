@@ -10,9 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Tools → Credentials: a page for the download accounts. Saved ones can be
   replaced or deleted, and those set in `.netrc` or environment variables are
   shown as in use (#298).
-- Tools → Download → CORS Stations: Centipede-RTK and IGS, next to GEONET. No
-  account is needed. Stations are found by ID or name, several at once, and the
-  broadcast ephemerides of the day can be added (#299).
+- Tools → Download → CORS Stations: Centipede-RTK and IGS, next to GEONET. They
+  need no account. In all three, stations are found by ID or name in the
+  network's own list, several at once, and navigation data is optional (#299).
 - Tools → Download (#298):
   - A range from a start day to an end day, each given as a date or as day of
     year, and for QZSS L6 with its session. The number of files is shown before
@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   item of the sidebar, with its form on the left and the results on the right.
   Files appear there one by one while a download runs, and the forms keep what
   was entered while another tool is open (#298).
+- GEONET files are saved in `/workspace/downloads/cors/geonet` unless another
+  directory is entered (was `/workspace/downloads/gsi`). Files already
+  downloaded stay where they are (#299).
 
 ### Fixed
 - Data Downloader:

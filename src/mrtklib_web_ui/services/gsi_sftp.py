@@ -7,8 +7,11 @@ import tarfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 import asyncssh
+
+from mrtklib_web_ui.services.cors_networks import NotInArchive, SftpNetwork, expand
 
 HOST = "terras.gsi.go.jp"
 PORT = 22
@@ -28,20 +31,7 @@ HOST_KEY = (
     "8YbybHbkAw=="
 )
 
-# 30 s RINEX, by year / day of year. Each directory covers a part of the archive,
-# and they overlap: take the first one that has the station. Seen on 2027-01-02:
-#   GRJE_4.01  2024/247 -
-#   GRJE_3.02  2016/306 - 2024/246
-#   GRJE_2.12  2012/194 - 2017/058
-#   GR_2.11    2012/195 - 2016/305
-#   G_2.11     1994/080 - (few stations in the last years)
-DIRECTORIES = ("GRJE_4.01", "GRJE_3.02", "GRJE_2.12", "GR_2.11", "G_2.11")
-
 MAX_NAV_BYTES = 50_000_000
-
-
-class NotAvailable(Exception):
-    """The archive does not have the file."""
 
 
 class LoginFailed(Exception):
@@ -52,6 +42,7 @@ class LoginFailed(Exception):
 class StationDay:
     """The daily files of a station. The names are built here, not read from the server."""
 
+    network: SftpNetwork
     station: str
     day: date
 
@@ -61,14 +52,14 @@ class StationDay:
         return f"{self.station}{self.day:%j}0"
 
     @property
-    def obs_names(self) -> tuple[str, str]:
-        """Hatanaka-compressed, or plain RINEX (GRJE_2.12)."""
-        return f"{self.stem}.{self.day:%y}d.gz", f"{self.stem}.{self.day:%y}o.gz"
+    def obs_names(self) -> tuple[str, ...]:
+        """Possible names of the observation file, the preferred one first."""
+        return tuple(expand(name, self.day, self.station) for name in self.network.names)
 
     @property
-    def nav_names(self) -> tuple[str, str]:
-        """One archive of all systems, or GPS only (G_2.11)."""
-        return f"{self.stem}.{self.day:%y}N.tar.gz", f"{self.stem}.{self.day:%y}n.gz"
+    def nav_names(self) -> tuple[str, ...]:
+        """Possible names of the navigation file, the preferred one first."""
+        return tuple(expand(name, self.day, self.station) for name in self.network.navigation_names)
 
     def missing_reason(self, now: datetime | None = None) -> str:
         """Why there is no daily file."""
@@ -151,16 +142,17 @@ class GeonetClient:
         """Paths of the observation and navigation files, from the same directory."""
         if target not in self._found:
             sftp = await self._client()
+            root = urlsplit(target.network.base).path
 
             async def first(directory: str, names: tuple[str, ...]) -> str | None:
                 for name in names:
-                    path = f"/data/{directory}/{target.day:%Y/%j}/{name}"
+                    path = f"{root}/{directory}/{target.day:%Y/%j}/{name}"
                     if await sftp.isfile(path):
                         return path
                 return None
 
             found = None
-            for directory in DIRECTORIES:
+            for directory in target.network.directories:
                 obs = await first(directory, target.obs_names)
                 if obs:
                     found = obs, await first(directory, target.nav_names)
@@ -173,14 +165,14 @@ class GeonetClient:
         """Path of the observation file on the server."""
         found = await self._find(target)
         if not found:
-            raise NotAvailable(target.missing_reason())
+            raise NotInArchive(target.missing_reason())
         return found[0]
 
     async def nav_path(self, target: StationDay) -> str:
         """Path of the navigation file on the server."""
         found = await self._find(target)
         if not found or not found[1]:
-            raise NotAvailable(target.missing_reason())
+            raise NotInArchive(target.missing_reason())
         return found[1]
 
     async def get(self, path: str, local: str, progress: Callable[[int, int], None]) -> None:

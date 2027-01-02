@@ -16,6 +16,7 @@ from mrtklib_web_ui.services.cors_networks import Archive, Listings
 DAY = date(2026, 12, 16)  # day of year 350
 IGS = cors_networks.networks()["igs"]
 CENTIPEDE = cors_networks.networks()["centipede"]
+GEONET = cors_networks.networks()["geonet"]
 
 
 @pytest.fixture
@@ -165,7 +166,7 @@ CCCC00FRA,NOWHERE,,,
 
 
 def test_centipede_station_list():
-    a, b = cors_networks.parse_stations(CSV, "centipede-csv")
+    a, b = cors_networks.parse_stations(CSV, CENTIPEDE)
     assert (a.id, a.name, b.id, b.name) == ("AAAA00FRA", "PEAK", "BBBB00FRA", "LAKE")
     assert (a.lat, a.lon, a.height) == pytest.approx((0, 90, 100))
 
@@ -175,14 +176,41 @@ def test_igs_station_list():
         "AAAA00FRA": {"Latitude": "45.5", "Longitude": "-6.25", "Height": "100.5"},
         "BBBB00FRA": {"Latitude": "", "Longitude": "", "Height": ""},
     })
-    (station,) = cors_networks.parse_stations(text, "igs-json")
+    (station,) = cors_networks.parse_stations(text, IGS)
     assert (station.id, station.lat, station.lon, station.height) == ("AAAA00FRA", 45.5, -6.25, 100.5)
+
+
+HTML = """<table><tr><td colspan="9"><b>電子基準点</b></td></tr>
+<tr><td nowrap><b>局番号</b></td><td><b>基準点コード</b></td><td><b>局名称</b></td><td><b>県名</b></td></tr>
+<tr> <td nowrap>950200</td> <td nowrap>EL05640371201</td> <td nowrap>山１Ａ</td> <td>北県</td> <td>ﾋﾙ &amp; 谷</td> </tr>
+<TR><TD>07S001</TD><TD>EL05440057701</TD><TD>Ｓ川</TD><TD>南県</TD></TR>
+<tr><td>92001</td><td></td><td>旧局</td><td>南県</td></tr>
+<tr><td>../../x</td><td></td><td>x</td><td>x</td></tr>
+<tr><td>short</td></tr></table>"""
+
+
+def test_gsi_station_list():
+    stations = cors_networks.parse_stations(HTML, GEONET)
+    assert [(s.id, s.name, s.detail) for s in stations] == [
+        ("0200", "山1A", "北県 950200"), ("2001", "旧局", "南県 92001"), ("S001", "S川", "南県 07S001"),
+    ]
+    first, former, _ = stations
+    # Cell 5640-37-12: 56 / 1.5 + 3 x 5' + 1 x 30", 140 + 7 x 7.5' + 2 x 45", and half a cell
+    assert (first.lat, first.lon) == pytest.approx((37.595833, 140.90625), abs=1e-5)
+    assert (former.lat, former.lon, former.height) == (None, None, None)
+
+
+@pytest.mark.parametrize("page", ["", "<html>Under maintenance</html>", HTML.split("<tr> <td")[0] + "</table>"])
+def test_a_gsi_page_without_stations_is_an_error(page):
+    with pytest.raises(ValueError, match="No stations"):
+        cors_networks.parse_stations(page, cors_networks.networks()["geonet"])
 
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     """The API; a download answers with the number of its files."""
-    monkeypatch.setattr(downloader, "_start", lambda label, dest_dir, fetches: {"label": label, "files": len(fetches)})
+    monkeypatch.setattr(downloader, "_start", lambda label, dest_dir, fetches, close=None: {"label": label, "files": len(fetches)})
+    monkeypatch.setattr(downloader, "get_credential", lambda service: ("u", "p"))
     app = FastAPI()
     app.include_router(downloader.router, prefix="/api/downloader")
     return TestClient(app)
@@ -199,7 +227,20 @@ def test_request_counts_stations_and_navigation(client):
     assert client.post("/api/downloader/cors", json={**REQUEST, "navigation": False}).json()["files"] == 6
 
 
+def test_geonet_has_navigation_data_of_each_station(client, monkeypatch):
+    request = {**REQUEST, "network": "geonet", "stations": ["0200", "S001", "0200"]}
+    assert client.post("/api/downloader/cors", json=request).json() == {"label": "GEONET", "files": 12}
+    assert client.post("/api/downloader/cors", json={**request, "navigation": False}).json()["files"] == 6
+    monkeypatch.setattr(downloader, "get_credential", lambda service: None)
+    assert client.post("/api/downloader/cors", json=request).status_code == 401
+    assert client.post("/api/downloader/cors", json=REQUEST).status_code == 200
+
+
 @pytest.mark.parametrize("change, status", [
+    ({"network": "geonet"}, 422),  # IDs of 9 characters
+    ({"network": "geonet", "stations": ["../x"]}, 422),
+    ({"network": "geonet", "stations": ["0200\n"]}, 422),
+    ({"stations": ["0200"]}, 422),
     ({"network": "nowhere"}, 404),
     ({"network": "navigation"}, 404),
     ({"stations": []}, 422),
@@ -209,6 +250,8 @@ def test_request_counts_stations_and_navigation(client):
     ({"dest_dir": "/workspace/../etc"}, 403),
     ({"start": "2024-12-18"}, 400),
     ({"network": "centipede", "start": "2026-11-01"}, 400),  # 144 files
+    # 1004 files: GEONET has two per station and day
+    ({"network": "geonet", "stations": ["0200", "S001"], "start": "2026-01-01", "end": "2026-09-08"}, 400),
 ])
 def test_bad_requests(client, change, status):
     assert client.post("/api/downloader/cors", json={**REQUEST, **change}).status_code == status
@@ -230,8 +273,11 @@ def test_station_list_is_read_once_and_kept_if_it_cannot_be_updated(client, serv
 
 def test_network_list(client):
     found = {n["id"]: n for n in client.get("/api/downloader/cors/networks").json()}
-    assert set(found) == {"centipede", "igs"}
+    assert set(found) == {"centipede", "geonet", "igs"}
     assert found["igs"]["first_year"] == 1992
     assert found["centipede"]["terms"] == "https://www.centipede-rtk.org/terms-conditions"
     assert (found["centipede"]["delay_s"], found["centipede"]["max_files"]) == (9, 100)
+    assert [(k, n["id_length"], n["account"], n["station_navigation"]) for k, n in found.items()] == [
+        ("centipede", 9, None, False), ("geonet", 4, "gsi", True), ("igs", 9, None, False),
+    ]
     assert client.get("/api/downloader/cors/networks/nowhere/stations").status_code == 404

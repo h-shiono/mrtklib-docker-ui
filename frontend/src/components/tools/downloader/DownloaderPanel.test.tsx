@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithMantine } from '../../../test/render';
 import type { DownloadHistoryEntry, DownloadJob } from '../../../utils/downloadResult';
-import type { CredentialsMap, DownloaderStatus, DownloadSource } from './api';
+import type { CredentialsMap, CredentialStatus, DownloaderStatus, DownloadSource } from './api';
 import { DownloaderPanel } from './DownloaderPanel';
 
 const env = { configured: true, source: 'env', stored: false } as const;
@@ -22,23 +22,39 @@ const job = (extra: Partial<DownloadJob> = {}): DownloadJob => ({
 let status: DownloaderStatus;
 let posts: { url: string; body: Record<string, unknown> }[];
 let show: ReturnType<typeof vi.spyOn>;
-let stationList: () => Response | Promise<Response>;
+let stationList: (url: string) => Response | Promise<Response>;
+let networkList: () => Response;
+let stationUrls: string[];
 
+const NETWORK = {
+  region: 'worldwide', about: 'https://world.test/', terms: null, notice: null,
+  first_year: 1991, days_ago: 3, delay_s: 0, max_files: 1000, id_length: 9, account: null, station_navigation: false,
+};
 const NETWORKS = [
-  { id: 'world', name: 'World', region: 'worldwide', about: 'https://world.test/', terms: null, notice: null, first_year: 1991, days_ago: 3, delay_s: 0, max_files: 1000 },
-  { id: 'alps', name: 'Alps', region: 'Alps', about: 'https://alps.test/', terms: 'https://alps.test/terms', notice: 'Name Alps as the source.', first_year: 2022, days_ago: 2, delay_s: 9, max_files: 100 },
+  { ...NETWORK, id: 'world', name: 'World' },
+  {
+    ...NETWORK, id: 'alps', name: 'Alps', terms: 'https://alps.test/terms', notice: 'Name Alps as the source.',
+    first_year: 2022, days_ago: 2, delay_s: 9, max_files: 100,
+  },
+  { ...NETWORK, id: 'geonet', name: 'GEONET', first_year: 1994, days_ago: 2, id_length: 4, account: 'gsi', station_navigation: true },
 ];
 const STATIONS = [
-  { id: 'AAAA00FRA', name: 'PEAK', lat: 45, lon: 6, height: 1000 },
-  { id: 'AAAB00FRA', name: 'LAKE', lat: 46, lon: 6, height: 400 },
-  { id: 'BBBB00ITA', name: '', lat: 46, lon: 7, height: 500 },
+  { id: 'AAAA00FRA', name: 'PEAK', detail: '', lat: 45, lon: 6, height: 1000 },
+  { id: 'AAAB00FRA', name: 'LAKE', detail: '', lat: 46, lon: 6, height: 400 },
+  { id: 'BBBB00ITA', name: '', detail: '', lat: 46, lon: 7, height: 500 },
+];
+const GEONET_STATIONS = [
+  { id: '0200', name: '山', detail: '北県 950200', lat: 37, lon: 140, height: null },
+  { id: 'S001', name: 'S川', detail: '南県 07S001', lat: null, lon: null, height: null },
 ];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2027-01-02T04:00:00Z'), shouldAdvanceTime: true });
   status = { jobs: [], files: [] };
   posts = [];
-  stationList = () => Response.json(STATIONS);
+  stationList = (url) => Response.json(url.includes('geonet') ? GEONET_STATIONS : STATIONS);
+  networkList = () => Response.json(NETWORKS);
+  stationUrls = [];
   show = vi.spyOn(notifications, 'show').mockReturnValue('id');
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/downloader/status') return Response.json(status);
@@ -49,8 +65,11 @@ beforeEach(() => {
       const path = new URL(url, 'http://x').searchParams.get('path')!;
       return Response.json({ path, parent: null, items: [{ name: 'x.l6', path: `${path}/x.l6`, type: 'file', size: 1, modified: null }] });
     }
-    if (url === '/api/downloader/cors/networks') return Response.json(NETWORKS);
-    if (url.endsWith('/stations')) return stationList();
+    if (url === '/api/downloader/cors/networks') return networkList();
+    if (url.endsWith('/stations')) {
+      stationUrls.push(url);
+      return stationList(url);
+    }
     posts.push({ url, body: init?.body ? JSON.parse(init.body as string) : {} });
     return Response.json(job());
   }));
@@ -117,31 +136,10 @@ describe('DownloaderPanel forms', () => {
     });
   });
 
-  it('has days without sessions for the other sources', async () => {
-    renderPanel('cors');
-    expect(form('cors').queryByLabelText('Start session')).toBeNull();
-    change('cors', 'Station (4 characters)', '0200');
-    change('cors', 'Start date', '2026/12/16');
-    expect(form('cors').getByLabelText('End day of year')).toHaveValue('DoY 350');
-    change('cors', 'End day of year', '352');
-    expect(form('cors').getByText('6 files to download')).toBeInTheDocument();
-    await start('cors');
-    expect(posts[0].body).toEqual({
-      start: '2026-12-16', end: '2026-12-18', station: '0200', dest_dir: '/workspace/downloads/gsi',
-    });
-  });
-
-  it.each([['Start date', '1994/03/21'], ['Start year', '1994']])('reaches the first GEONET year by %s', async (label, value) => {
-    renderPanel('cors');
-    change('cors', 'Station (4 characters)', '0200');
-    change('cors', label, value);
-    await start('cors');
-    expect(posts[0].body.start).toMatch(/^1994-/);
-  });
-
-  async function openNetwork(name: string) {
-    renderPanel('cors', { earthdata: env, gsi: { configured: false, source: null, stored: false } });
-    await act(() => vi.advanceTimersByTimeAsync(0));
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+  async function openNetwork(name: string, gsi: CredentialStatus = unset) {
+    renderPanel('cors', { earthdata: env, gsi });
+    await settle();
     pick('cors', 'Network', name);
     await act(() => vi.advanceTimersByTimeAsync(0));
   }
@@ -160,6 +158,59 @@ describe('DownloaderPanel forms', () => {
     fireEvent.change(input, { target: { value: text } });
     fireEvent.keyDown(input, { key: 'Enter' });
   }
+
+  it('opens GEONET first, with its stations and navigation data of each', async () => {
+    renderPanel('cors');
+    await settle();
+    expect(stationUrls).toEqual(['/api/downloader/cors/networks/geonet/stations']);
+    expect(form('cors').queryByLabelText('Start session')).toBeNull();
+    pickStation('950200', '0200');
+    pickStation('ｓ川', 'S001');
+    typeStation('9999'); // not in the list
+    change('cors', 'Start date', '2026/12/16');
+    expect(form('cors').getByLabelText('End day of year')).toHaveValue('DoY 350');
+    change('cors', 'End day of year', '351');
+    fireEvent.click(form('cors').getByRole('checkbox'));
+    expect(form('cors').getByText('6 files to download')).toBeInTheDocument();
+    fireEvent.click(form('cors').getByRole('checkbox'));
+    expect(form('cors').getByText('12 files to download')).toBeInTheDocument();
+    await start('cors');
+    expect(posts[0]).toEqual({
+      url: '/api/downloader/cors',
+      body: {
+        network: 'geonet', stations: ['0200', 'S001', '9999'], navigation: true,
+        start: '2026-12-16', end: '2026-12-17', dest_dir: '/workspace/downloads/cors/geonet',
+      },
+    });
+  });
+
+  it('asks for the account of the network', async () => {
+    await openNetwork('GEONET');
+    pickStation('0200', '0200');
+    expect(chosenStations()).toEqual(['0200']);
+    expect(form('cors').getByText('Credentials required')).toBeInTheDocument();
+    expect(form('cors').getByRole('button', { name: 'Download' })).toBeDisabled();
+  });
+
+  it('can ask for the networks again', async () => {
+    networkList = () => Response.json({ detail: 'broken' }, { status: 500 });
+    renderPanel('cors');
+    await settle();
+    expect(form('cors').getByText(/Could not read the networks: broken/)).toBeInTheDocument();
+    networkList = () => Response.json(NETWORKS);
+    fireEvent.click(form('cors').getByRole('button', { name: 'Try again' }));
+    await settle();
+    expect(form('cors').getByLabelText('Network', { selector: 'input' })).toHaveValue('GEONET');
+  });
+
+  it('reads no station list before the form is opened', async () => {
+    const panel = renderPanel('igs');
+    await settle();
+    expect(stationUrls).toEqual([]);
+    panel.show('cors');
+    await settle();
+    expect(stationUrls).toHaveLength(1);
+  });
 
   it('downloads several stations of a network without an account', async () => {
     await openNetwork('Alps');
@@ -208,9 +259,11 @@ describe('DownloaderPanel forms', () => {
     expect(form('cors').getByLabelText('Start date')).toHaveValue('2026/12/31');
   });
 
-  it.each([['World', '1991-01-01'], ['Alps', '2026-12-31']])('limits the years to those of the network: %s', async (name, day) => {
-    await openNetwork(name);
-    typeStation('ZZZZ00FRA');
+  it.each([
+    ['World', 'ZZZZ00FRA', '1991-01-01'], ['Alps', 'ZZZZ00FRA', '2026-12-31'], ['GEONET', '9999', '2026-12-31'],
+  ])('limits the years to those of the network: %s', async (name, station, day) => {
+    await openNetwork(name, env);
+    typeStation(station);
     change('cors', 'Start date', '1991/01/01');
     await start('cors');
     expect(posts[0].body.start).toBe(day);
@@ -272,15 +325,16 @@ describe('DownloaderPanel forms', () => {
     expect(posts[0].body).toMatchObject({ prn: '204', start_session: 'a', dest_dir: '/workspace/downloads/madoca' });
   });
 
-  it('keeps what was entered while another source or tool is open', () => {
+  it('keeps what was entered while another source or tool is open', async () => {
     const panel = renderPanel('cors');
-    fireEvent.change(form('cors').getByLabelText('Station (4 characters)'), { target: { value: '0200' } });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    change('cors', 'Destination directory', '/workspace/a');
     panel.show('igs');
     expect(screen.getByTestId('download-form-cors')).not.toBeVisible();
     panel.show(null);
     panel.show('cors');
     expect(screen.getByTestId('download-form-cors')).toBeVisible();
-    expect(form('cors').getByLabelText('Station (4 characters)')).toHaveValue('0200');
+    expect(form('cors').getByLabelText('Destination directory')).toHaveValue('/workspace/a');
   });
 
   it('links to Credentials only from a source whose account is missing', () => {
