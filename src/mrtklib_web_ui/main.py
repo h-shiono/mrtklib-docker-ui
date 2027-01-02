@@ -20,7 +20,7 @@ except importlib.metadata.PackageNotFoundError:
 from mrtklib_web_ui import auth
 from mrtklib_web_ui.api import (
     files, config, mrtk_relay, mrtk_post, mrtk_run, obs_qc,
-    presets, downloader, convert, ai, clas_pipeline, stream_monitor,
+    presets, downloader, convert, ai, clas_pipeline, stream_monitor, ntrip,
 )
 from mrtklib_web_ui.services import clas_pipeline_service, download_jobs, process_manager, ws_manager
 from mrtklib_web_ui.services.stream_monitor_service import on_relay_log, stop_all_streams
@@ -101,6 +101,7 @@ app.include_router(convert.router, prefix="/api/convert", tags=["convert"])
 app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
 app.include_router(clas_pipeline.router, prefix="/api/clas-pipeline", tags=["clas-pipeline"])
 app.include_router(stream_monitor.router, prefix="/api/stream-monitor", tags=["stream-monitor"])
+app.include_router(ntrip.router, prefix="/api/ntrip", tags=["ntrip"])
 
 
 @app.get("/api/health")
