@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+- Data Downloader: the IGS product `brdc` always failed with a 404. It is now
+  fetched from `data/daily/` on CDDIS (#292).
+
 ## [0.5.3] - 2026-12-30
 
 Corrected receiver presets for Septentrio. Apply them to your receiver again, see
