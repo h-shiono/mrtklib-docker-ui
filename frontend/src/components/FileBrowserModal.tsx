@@ -35,12 +35,15 @@ interface RootInfo {
 interface FileBrowserModalProps {
   opened: boolean;
   onClose: () => void;
-  onSelect: (path: string) => void;
+  /** Without it, the dialog only shows the files. */
+  onSelect?: (path: string) => void;
   title?: string;
   fileExtensions?: string[];
   selectDirectory?: boolean;
   /** Default root: 'workspace', 'data', or 'system'. */
   defaultRoot?: 'workspace' | 'data' | 'system';
+  /** Directory to open first, instead of the root. */
+  initialPath?: string;
 }
 
 function formatSize(size: number | null): string {
@@ -59,6 +62,7 @@ export function FileBrowserModal({
   fileExtensions,
   selectDirectory = false,
   defaultRoot = 'workspace',
+  initialPath,
 }: FileBrowserModalProps) {
   const [roots, setRoots] = useState<RootInfo[]>([]);
   const [rootsLoaded, setRootsLoaded] = useState(false);
@@ -78,10 +82,11 @@ export function FileBrowserModal({
       .then((data: RootInfo[]) => {
         setRoots(data);
         const preferred = defaultRoot === 'system' ? '/opt/mrtklib/corrections' : `/${defaultRoot}`;
-        const prefRoot = data.find((r) => r.path === preferred && r.mounted);
+        const prefRoot = data.find((r) => r.mounted && initialPath?.startsWith(`${r.path}/`))
+          ?? data.find((r) => r.path === preferred && r.mounted);
         const resolvedRoot = prefRoot ? prefRoot.path : '/workspace';
         setActiveRoot(resolvedRoot);
-        setCurrentPath(resolvedRoot);
+        setCurrentPath(initialPath ?? resolvedRoot);
         setRootsLoaded(true);
       })
       .catch(() => {
@@ -90,7 +95,7 @@ export function FileBrowserModal({
         setCurrentPath('/workspace');
         setRootsLoaded(true);
       });
-  }, [opened, defaultRoot]);
+  }, [opened, defaultRoot, initialPath]);
 
   const loadDirectory = useCallback(async (path: string) => {
     setLoading(true);
@@ -151,14 +156,14 @@ export function FileBrowserModal({
   const handleItemDoubleClick = (item: FileInfo) => {
     if (item.type === 'directory') {
       loadDirectory(item.path);
-    } else {
+    } else if (onSelect) {
       onSelect(item.path);
       onClose();
     }
   };
 
   const handleConfirm = () => {
-    if (selectedPath) {
+    if (selectedPath && onSelect) {
       onSelect(selectedPath);
       onClose();
     }
@@ -299,15 +304,17 @@ export function FileBrowserModal({
         {/* Selected file display + confirm */}
         <Group gap="xs" justify="space-between">
           <Text size="xs" c="dimmed" truncate style={{ flex: 1, fontFamily: 'var(--mantine-font-family-monospace)' }}>
-            {selectedPath || 'Double-click to select, or click and confirm'}
+            {selectedPath || (onSelect ? 'Double-click to select, or click and confirm' : currentPath)}
           </Text>
           <Group gap="xs">
             <Button size="xs" variant="default" onClick={onClose}>
-              Cancel
+              {onSelect ? 'Cancel' : 'Close'}
             </Button>
-            <Button size="xs" onClick={handleConfirm} disabled={!selectedPath}>
-              Select
-            </Button>
+            {onSelect && (
+              <Button size="xs" onClick={handleConfirm} disabled={!selectedPath}>
+                Select
+              </Button>
+            )}
           </Group>
         </Group>
       </Stack>

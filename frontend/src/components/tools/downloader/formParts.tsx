@@ -1,38 +1,92 @@
 import { useState, type ReactNode } from 'react';
-import { Alert, Anchor, Button, NumberInput, TextInput, type ButtonProps } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Select, Text, TextInput, type ButtonProps } from '@mantine/core';
+import { DateInput } from '@mantine/dates';
 import { IconAlertTriangle, IconDownload } from '@tabler/icons-react';
+import { ConfigNumberInput } from '../../common/ConfigNumberInput';
 import { FormRow } from '../../common/FormRow';
+import { dayToYearDoy, yearDoyToDay } from '../../../utils/gnssTime';
 import { MONO } from '../../../utils/typography';
-import type { DownloadRequest } from './api';
+import { MAX_FILES, type DownloadRequest } from './api';
+import { moveStart, SESSIONS, type DownloadRange, type RangePoint } from './range';
 
 /** Starts a download; resolves when it has ended. */
 export type RunDownload = (request: DownloadRequest) => Promise<void>;
 
-export function DayRows({ year, doy, minYear, onYear, onDoy }: {
-  year: number;
-  doy: number;
+const MAX_YEAR = 2099;
+
+/** One end of a range: the day as a date or as year and day of year, and the
+ *  session if the source has any. */
+function PointRow({ label, value, minYear, sessions, onChange }: {
+  label: 'Start' | 'End';
+  value: RangePoint;
   minYear: number;
-  onYear: (year: number) => void;
-  onDoy: (doy: number) => void;
+  sessions: boolean;
+  onChange: (point: RangePoint) => void;
 }) {
+  const { year, doy } = dayToYearDoy(value.day);
+  const setDay = (day: string) => onChange({ ...value, day });
+  // While a number is being typed, it passes through values out of range
+  const setYearDoy = (y: number, d: number) => {
+    if (y >= minYear && y <= MAX_YEAR && d >= 1 && d <= 366) setDay(yearDoyToDay(y, d));
+  };
   return (
-    <>
-      <FormRow label="Year">
-        <NumberInput
-          value={year}
-          onChange={(v) => onYear(typeof v === 'number' ? v : new Date().getFullYear())}
-          min={minYear}
-          max={2099}
+    <FormRow label={`${label} day (UTC)`}>
+      <Group gap={6} wrap="nowrap">
+        <DateInput
+          aria-label={`${label} date`}
+          value={value.day}
+          onChange={(day) => { if (day) setDay(day); }}
+          valueFormat="YYYY/MM/DD"
+          minDate={`${minYear}-01-01`}
+          maxDate={`${MAX_YEAR}-12-31`}
+          style={{ flex: 1.2, minWidth: 0 }}
+          styles={{ input: { fontFamily: MONO } }}
         />
-      </FormRow>
-      <FormRow label="DoY">
-        <NumberInput
+        <ConfigNumberInput
+          aria-label={`${label} year`}
+          value={year}
+          onChange={(y) => setYearDoy(y, doy)}
+          min={minYear}
+          max={MAX_YEAR}
+          allowDecimal={false}
+          style={{ flex: 1, minWidth: 0 }}
+        />
+        <ConfigNumberInput
+          aria-label={`${label} day of year`}
+          prefix="DoY "
           value={doy}
-          onChange={(v) => onDoy(typeof v === 'number' ? v : 1)}
+          onChange={(d) => setYearDoy(year, d)}
           min={1}
           max={366}
+          allowDecimal={false}
+          style={{ flex: 1, minWidth: 0 }}
         />
-      </FormRow>
+        {sessions && (
+          <Select
+            aria-label={`${label} session`}
+            data={SESSIONS}
+            value={value.session}
+            allowDeselect={false}
+            onChange={(session) => { if (session) onChange({ ...value, session }); }}
+            style={{ flex: 0.7, minWidth: 0 }}
+          />
+        )}
+      </Group>
+    </FormRow>
+  );
+}
+
+export function RangeRows({ value, minYear, sessions = false, onChange }: {
+  value: DownloadRange;
+  minYear: number;
+  sessions?: boolean;
+  onChange: (range: DownloadRange) => void;
+}) {
+  const common = { minYear, sessions };
+  return (
+    <>
+      <PointRow {...common} label="Start" value={value.start} onChange={(p) => onChange(moveStart(value, p))} />
+      <PointRow {...common} label="End" value={value.end} onChange={(end) => onChange({ ...value, end })} />
     </>
   );
 }
@@ -55,6 +109,29 @@ export function CredentialsAlert({ account, onOpen }: { account: string; onOpen:
       This source needs {account}.{' '}
       <Anchor component="button" type="button" size="sm" onClick={onOpen}>Open Credentials</Anchor>
     </Alert>
+  );
+}
+
+/** How many files the form asks for, and the button that starts it. */
+export function DownloadRow({ count, unit = 'file', disabled, ...button }: {
+  /** 0 or less if the end of the range is before its start. */
+  count: number;
+  unit?: string;
+  request: DownloadRequest;
+  run: RunDownload;
+  disabled?: boolean;
+}) {
+  const reversed = count < 1;
+  const tooMany = count > MAX_FILES;
+  return (
+    <Group gap="sm" justify="space-between">
+      <Text size="xs" c={reversed || tooMany ? 'var(--status-error)' : 'dimmed'}>
+        {reversed
+          ? 'The end is before the start'
+          : <>{count} {unit}{count !== 1 ? 's' : ''} to download{tooMany && `, at most ${MAX_FILES} at once`}</>}
+      </Text>
+      <DownloadButton {...button} disabled={disabled || reversed || tooMany} />
+    </Group>
   );
 }
 

@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Box, Group, ScrollArea, Text, Title } from '@mantine/core';
-import type { DownloadHistoryEntry } from '../../../utils/downloadResult';
-import { API_BASE, requestDownload, type CredentialsMap, type DownloadSource } from './api';
+import { FileBrowserModal } from '../../FileBrowserModal';
+import type { CredentialsMap, DownloadSource } from './api';
 import { CorsForm } from './CorsForm';
 import { DownloadResults } from './DownloadResults';
-import type { RunDownload } from './formParts';
 import { IgsForm } from './IgsForm';
+import { JobStatus } from './JobStatus';
 import { QzssForm } from './QzssForm';
+import { useDownloads } from './useDownloads';
 
 const HEADING: Record<DownloadSource, { title: string; note: string }> = {
   cors: { title: 'CORS Stations', note: 'Reference station observations' },
   igs: { title: 'IGS Products', note: 'NASA CDDIS' },
   qzss: { title: 'QZSS L6', note: 'CLAS and MADOCA-PPP archives' },
 };
-
-const POLL_MS = 1000;
 
 /**
  * Downloads: the form of one source on the left, the results of all on the
@@ -26,41 +25,9 @@ export function DownloaderPanel({ source, credentials, onOpenCredentials }: {
   credentials: CredentialsMap | null;
   onOpenCredentials: () => void;
 }) {
-  const [history, setHistory] = useState<DownloadHistoryEntry[]>([]);
-  const [requests, setRequests] = useState(0);
-
-  const fetchHistory = useCallback(async () => {
-    try {
-      const resp = await fetch(`${API_BASE}/status`);
-      if (resp.ok) setHistory(await resp.json());
-    } catch {
-      // the header reports a lost API
-    }
-  }, []);
-
-  const shown = source !== null;
-  useEffect(() => {
-    if (shown) fetchHistory();
-  }, [shown, fetchHistory]);
-
-  // A request answers when its last file is done: poll to show each file as it
-  // ends. The history also holds downloads another browser tab started.
-  const active = requests > 0 || history.some((h) => h.status === 'downloading');
-  useEffect(() => {
-    if (!active || !shown) return;
-    const timer = setInterval(fetchHistory, POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, shown, fetchHistory]);
-
-  const run: RunDownload = async (request) => {
-    setRequests((n) => n + 1);
-    try {
-      await requestDownload(request);
-    } finally {
-      setRequests((n) => n - 1);
-      fetchHistory();
-    }
-  };
+  const { jobs, files, run, cancel } = useDownloads(source !== null);
+  const [folder, setFolder] = useState<string | null>(null);
+  const running = jobs.filter((j) => j.status === 'running');
 
   const heading = source && HEADING[source];
   const forms: Record<DownloadSource, React.ReactNode> = {
@@ -95,9 +62,19 @@ export function DownloaderPanel({ source, credentials, onOpenCredentials }: {
             borderLeft: '1px solid var(--mantine-color-default-border)',
           }}
         >
-          <DownloadResults history={history} />
+          {(running.length > 0 ? running : jobs.slice(0, 1)).map((job) => (
+            <JobStatus key={job.id} job={job} onCancel={cancel} onOpenFolder={setFolder} />
+          ))}
+          <DownloadResults history={files} />
         </Box>
       </Box>
+
+      <FileBrowserModal
+        opened={folder !== null}
+        onClose={() => setFolder(null)}
+        title="Downloaded files"
+        initialPath={folder ?? undefined}
+      />
     </Box>
   );
 }

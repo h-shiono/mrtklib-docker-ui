@@ -3,9 +3,12 @@ import { Group, Select, Stack, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
 import { FormRow } from '../../common/FormRow';
 import { SectionHeader } from '../../common/SectionHeader';
-import { utcYearDoy } from '../../../utils/gnssTime';
+import { gpsWeekOfDay } from '../../../utils/gnssTime';
 import type { CredentialStatus } from './api';
-import { CredentialsAlert, DayRows, DestinationRow, DownloadButton, type RunDownload } from './formParts';
+import {
+  CredentialsAlert, RangeRows, DestinationRow, DownloadButton, DownloadRow, type RunDownload,
+} from './formParts';
+import { countDays, singleDay } from './range';
 
 // The final orbits and clocks lag by about two weeks
 const DEFAULT_DAYS_AGO = 14;
@@ -20,8 +23,14 @@ export function IgsForm({ run, credential, onOpenCredentials }: {
 }) {
   const [productType, setProductType] = useState('brdc');
   const [center, setCenter] = useState('IGS');
-  const [{ year, doy }, setDay] = useState(() => utcYearDoy(DEFAULT_DAYS_AGO));
+  const [range, setRange] = useState(() => singleDay(DEFAULT_DAYS_AGO));
   const [destDir, setDestDir] = useState('/workspace/downloads/igs');
+
+  // The ERP product is one file a week
+  const days = countDays(range);
+  const fileCount = productType === 'erp' && days > 0
+    ? gpsWeekOfDay(range.end.day) - gpsWeekOfDay(range.start.day) + 1
+    : days;
 
   return (
     <Stack gap="sm">
@@ -43,13 +52,7 @@ export function IgsForm({ run, credential, onOpenCredentials }: {
             onChange={(v) => setCenter(v ?? 'IGS')}
           />
         </FormRow>
-        <DayRows
-          year={year}
-          doy={doy}
-          minYear={1994}
-          onYear={(v) => setDay((d) => ({ ...d, year: v }))}
-          onDoy={(v) => setDay((d) => ({ ...d, doy: v }))}
-        />
+        <RangeRows value={range} minYear={1994} onChange={setRange} />
         <DestinationRow value={destDir} onChange={setDestDir} />
       </Stack>
 
@@ -57,17 +60,18 @@ export function IgsForm({ run, credential, onOpenCredentials }: {
         <CredentialsAlert account="a NASA Earthdata account" onOpen={onOpenCredentials} />
       )}
 
-      <Group gap="sm" justify="flex-end">
-        <DownloadButton
-          run={run}
-          disabled={!credential?.configured}
-          request={{
-            label: 'IGS',
-            path: '/igs/products',
-            body: { year, doy, product_type: productType, analysis_center: center, dest_dir: destDir },
-          }}
-        />
-      </Group>
+      <DownloadRow
+        count={fileCount}
+        run={run}
+        disabled={!credential?.configured}
+        request={{
+          path: '/igs/products',
+          body: {
+            start: range.start.day, end: range.end.day,
+            product_type: productType, analysis_center: center, dest_dir: destDir,
+          },
+        }}
+      />
 
       <Stack gap={6}>
         <SectionHeader title="Antenna file" />
@@ -77,7 +81,7 @@ export function IgsForm({ run, credential, onOpenCredentials }: {
             run={run}
             variant="light"
             leftSection={<IconRefresh size={14} />}
-            request={{ label: 'igs20.atx', path: '/igs/atx' }}
+            request={{ path: '/igs/atx' }}
           >
             Update igs20.atx
           </DownloadButton>

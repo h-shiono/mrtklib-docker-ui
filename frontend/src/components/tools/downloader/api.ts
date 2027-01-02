@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { notifications } from '@mantine/notifications';
-import { summarizeDownload, type DownloadHistoryEntry } from '../../../utils/downloadResult';
+import { apiErrorMessage } from '../../../utils/apiError';
+import type { DownloadHistoryEntry, DownloadJob } from '../../../utils/downloadResult';
 
 export const API_BASE = '/api/downloader';
 
@@ -36,31 +37,40 @@ export function useDownloadCredentials() {
 
 /** The backend's reason for refusing a request. */
 export async function errorDetail(resp: Response): Promise<string> {
-  const body = await resp.json().catch(() => null);
-  return typeof body?.detail === 'string' ? body.detail : `HTTP ${resp.status}`;
+  return apiErrorMessage(await resp.json().catch(() => null), `HTTP ${resp.status}`);
 }
 
+/** MAX_FILES in api/downloader.py */
+export const MAX_FILES = 1000;
+
 export interface DownloadRequest {
-  /** Names the download in the notification. */
-  label: string;
   path: string;
   body?: Record<string, unknown>;
 }
 
-/** Run one download request and tell the user how it ended. */
-export async function requestDownload({ label, path, body }: DownloadRequest): Promise<void> {
+export interface DownloaderStatus {
+  /** Newest first. */
+  jobs: DownloadJob[];
+  files: DownloadHistoryEntry[];
+}
+
+async function post<T>(title: string, path: string, body?: Record<string, unknown>): Promise<T | null> {
   try {
     const resp = await fetch(`${API_BASE}${path}`, {
       method: 'POST',
       ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
-    if (resp.ok) {
-      const result: DownloadHistoryEntry | DownloadHistoryEntry[] = await resp.json();
-      notifications.show(summarizeDownload(label, Array.isArray(result) ? result : [result]));
-    } else {
-      notifications.show({ title: `${label}: download failed`, message: await errorDetail(resp), color: 'red' });
-    }
+    if (resp.ok) return await resp.json();
+    notifications.show({ title, message: await errorDetail(resp), color: 'red' });
   } catch (e) {
     notifications.show({ title: 'Network error', message: String(e), color: 'red' });
   }
+  return null;
 }
+
+/** Start a download in the backend. `null` if it was refused; the user is told. */
+export const startDownload = ({ path, body }: DownloadRequest) =>
+  post<DownloadJob>('Download not started', path, body);
+
+export const cancelDownload = (id: string) =>
+  post<DownloadJob>('Could not cancel the download', `/jobs/${id}/cancel`);

@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Tools → Credentials: a page for the download accounts. Saved ones can be
   replaced or deleted, and those set in `.netrc` or environment variables are
   shown as in use (#298).
+- Tools → Download (#298):
+  - A range from a start day to an end day, each given as a date or as day of
+    year, and for QZSS L6 with its session. The number of files is shown before
+    the start.
+  - Progress and Cancel for a running download, which now runs on the server and
+    goes on without the page.
+  - Open folder shows the downloaded files.
 
 ### Changed
 - Tools → Download: each source (CORS Stations, IGS Products, QZSS L6) is now an
@@ -19,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 - Data Downloader:
+  - "Update igs20.atx" did nothing if the file was already there. It now replaces
+    it, once the new one is complete (#298).
   - A failed download was reported as complete in green. The notification now
     follows the result of each file and gives the reason, which the history shows
     too (#294).
