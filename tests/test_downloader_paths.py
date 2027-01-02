@@ -43,3 +43,15 @@ def test_dest_dir_outside_workspace_rejected(client, dest_dir):
 ])
 def test_path_bearing_fields_rejected(client, path, body):
     assert client.post(path, json={"year": 2026, "doy": 284, **body}).status_code == 422
+
+
+@pytest.mark.parametrize("product_type, path", [
+    ("brdc", "data/daily/2026/005/26p/BRDC00IGS_R_20260050000_01D_MN.rnx.gz"),
+    ("sp3", "products/2400/IGS0OPSFIN_20260050000_01D_15M_ORB.SP3.gz"),
+    ("clk", "products/2400/IGS0OPSFIN_20260050000_01D_30S_CLK.CLK.gz"),
+])
+def test_igs_product_url(client, product_type, path):
+    body = {"year": 2026, "doy": 5, "product_type": product_type}
+    r = client.post("/api/downloader/igs/products", json=body)
+    assert r.status_code == 200
+    assert r.json()["url"] == f"https://cddis.nasa.gov/archive/gnss/{path}"
