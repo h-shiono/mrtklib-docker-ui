@@ -193,6 +193,13 @@ station list). Accounts are sent to their own service only.
 | CORS: GEONET | `terras.gsi.go.jp`: HTTPS (station list, without the account), SFTP on port 22 (with the GSI account) |
 | CORS: IGS | `igs.bkg.bund.de`, `files.igs.org` |
 
+Maps are different: your browser, not the server, loads their background from
+`tile.openstreetmap.org`, which therefore sees the area you look at. **Find nearby**
+in CORS Stations can ask the browser for your location. That position is not sent
+to the server or saved, but the map then shows the area around it. Browsers give the
+location only to a page on `localhost` or over HTTPS, and may use a service of their
+own to find it.
+
 ## Upgrading from 0.4.x
 
 v0.5.0 changed the defaults above. [Upgrading to v0.5.0](upgrade.md#the-ui-answers-on-this-computer-only)

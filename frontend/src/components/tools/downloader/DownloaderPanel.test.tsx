@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { notifications } from '@mantine/notifications';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,6 +6,18 @@ import { renderWithMantine } from '../../../test/render';
 import type { DownloadHistoryEntry, DownloadJob } from '../../../utils/downloadResult';
 import type { CredentialsMap, CredentialStatus, DownloaderStatus, DownloadSource } from './api';
 import { DownloaderPanel } from './DownloaderPanel';
+import type { StationsMap } from './StationsMap';
+
+// Leaflet needs a canvas, which jsdom lacks. In its place: a button for each
+// station, and one that stands for a click on the map next to AAAA00FRA.
+vi.mock('./StationsMap', () => ({
+  StationsMap: ({ stations, selected, position, focus, onToggle, onPick }: ComponentProps<typeof StationsMap>) => (
+    <div data-testid="map" data-selected={selected.join()} data-position={JSON.stringify(position)} data-focus={JSON.stringify(focus)}>
+      {stations.map((s) => <button key={s.id} onClick={() => onToggle(s.id)}>map {s.id}</button>)}
+      <button onClick={() => onPick({ lat: 45.1, lon: 6 })}>map click</button>
+    </div>
+  ),
+}));
 
 const env = { configured: true, source: 'env', stored: false } as const;
 const unset = { configured: false, source: null, stored: false } as const;
@@ -25,6 +38,7 @@ let show: ReturnType<typeof vi.spyOn>;
 let stationList: (url: string) => Response | Promise<Response>;
 let networkList: () => Response;
 let stationUrls: string[];
+let filePosition: () => Response;
 
 const NETWORK = {
   region: 'worldwide', about: 'https://world.test/', terms: null, notice: null,
@@ -39,13 +53,13 @@ const NETWORKS = [
   { ...NETWORK, id: 'geonet', name: 'GEONET', first_year: 1994, days_ago: 2, id_length: 4, account: 'gsi', station_navigation: true },
 ];
 const STATIONS = [
-  { id: 'AAAA00FRA', name: 'PEAK', detail: '', lat: 45, lon: 6, height: 1000 },
-  { id: 'AAAB00FRA', name: 'LAKE', detail: '', lat: 46, lon: 6, height: 400 },
-  { id: 'BBBB00ITA', name: '', detail: '', lat: 46, lon: 7, height: 500 },
+  { id: 'AAAA00FRA', name: 'PEAK', detail: '', note: '', lat: 45, lon: 6, height: 1000 },
+  { id: 'AAAB00FRA', name: 'LAKE', detail: '', note: '', lat: 46, lon: 6, height: 400 },
+  { id: 'BBBB00ITA', name: '', detail: '', note: 'no recent data', lat: 46, lon: 7, height: 500 },
 ];
 const GEONET_STATIONS = [
-  { id: '0200', name: '山', detail: '北県 950200', lat: 37, lon: 140, height: null },
-  { id: 'S001', name: 'S川', detail: '南県 07S001', lat: null, lon: null, height: null },
+  { id: '0200', name: '山', detail: '北県 950200', note: '', lat: 37, lon: 140, height: null },
+  { id: 'S001', name: 'S川', detail: '南県 07S001', note: '', lat: null, lon: null, height: null },
 ];
 
 beforeEach(() => {
@@ -55,6 +69,7 @@ beforeEach(() => {
   stationList = (url) => Response.json(url.includes('geonet') ? GEONET_STATIONS : STATIONS);
   networkList = () => Response.json(NETWORKS);
   stationUrls = [];
+  filePosition = () => Response.json({ lat: 46, lon: 7.01 });
   show = vi.spyOn(notifications, 'show').mockReturnValue('id');
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/downloader/status') return Response.json(status);
@@ -65,6 +80,7 @@ beforeEach(() => {
       const path = new URL(url, 'http://x').searchParams.get('path')!;
       return Response.json({ path, parent: null, items: [{ name: 'x.l6', path: `${path}/x.l6`, type: 'file', size: 1, modified: null }] });
     }
+    if (url.startsWith('/api/downloader/cors/position')) return filePosition();
     if (url === '/api/downloader/cors/networks') return networkList();
     if (url.endsWith('/stations')) {
       stationUrls.push(url);
@@ -350,6 +366,160 @@ describe('DownloaderPanel forms', () => {
   it('does not ask for credentials before their status is known', () => {
     renderPanel('igs', null);
     expect(screen.queryByText('Credentials required')).toBeNull();
+  });
+});
+
+describe('Nearby stations', () => {
+  const dialog = () => within(screen.getByRole('dialog', { name: /^Nearby stations/ }));
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+  /** IDs and distances, as listed. */
+  const listed = () => within(dialog().getByRole('group', { name: 'Stations by distance' }))
+    .queryAllByRole('checkbox').map((box) => (box as HTMLInputElement).labels![0].textContent);
+  const chosen = () => [...document.querySelectorAll('.mantine-TagsInput-pill')].map((pill) => pill.textContent);
+  const click = (name: string | RegExp) => fireEvent.click(dialog().getByRole('button', { name }));
+  const map = () => dialog().getByTestId('map').dataset;
+  function enter(lat: string, lon: string) {
+    fireEvent.change(dialog().getByLabelText('Latitude'), { target: { value: lat } });
+    fireEvent.change(dialog().getByLabelText('Longitude'), { target: { value: lon } });
+    fireEvent.keyDown(dialog().getByLabelText('Longitude'), { key: 'Enter' });
+  }
+  async function open(network = 'World') {
+    pick('cors', 'Network', network);
+    await settle();
+    fireEvent.click(form('cors').getByRole('button', { name: 'Find nearby' }));
+  }
+  function browser(answer: (ok: PositionCallback, fail: PositionErrorCallback) => void, secure = true) {
+    vi.stubGlobal('isSecureContext', secure);
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: answer } });
+  }
+  const at = (latitude: number, longitude: number, accuracy: number) =>
+    ({ coords: { latitude, longitude, accuracy } }) as GeolocationPosition;
+
+  beforeEach(async () => {
+    renderPanel('cors');
+    await settle();
+  });
+
+  it('lists the nearest first and adds what was chosen to the form', async () => {
+    await open();
+    expect(listed()).toEqual([]);
+    enter('46', '7');
+    expect(listed()).toEqual(['BBBB00ITAno recent data< 1 km', 'AAAB00FRALAKE77 km', 'AAAA00FRAPEAK136 km']);
+    fireEvent.click(dialog().getByRole('checkbox', { name: /^BBBB/ }));
+    click('map AAAA00FRA');
+    expect(map().selected).toBe('BBBB00ITA,AAAA00FRA');
+    expect(dialog().getByText(/^2 stations chosen/)).toHaveTextContent('2 stations chosen: BBBB00ITA, AAAA00FRA');
+    expect(dialog().getByRole('checkbox', { name: /^AAAA/ })).toBeChecked();
+    expect(chosen()).toEqual([]);
+    click('Apply');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(chosen()).toEqual(['BBBB00ITA', 'AAAA00FRA']);
+  });
+
+  it('keeps IDs that are not in the list, and changes nothing on Cancel', async () => {
+    pick('cors', 'Network', 'World');
+    await settle();
+    const input = form('cors').getByLabelText('Stations', { selector: 'input' });
+    fireEvent.change(input, { target: { value: 'ZZZZ00XXX' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await open();
+    enter('46', '7');
+    expect(listed()[0]).toBe('ZZZZ00XXX');
+    click('map AAAA00FRA');
+    click('Cancel');
+    expect(chosen()).toEqual(['ZZZZ00XXX']);
+    await open();
+    click('map AAAA00FRA');
+    click('Apply');
+    expect(chosen()).toEqual(['ZZZZ00XXX', 'AAAA00FRA']);
+  });
+
+  it('takes the position from a click on the map, for all networks', async () => {
+    await open();
+    click('map click');
+    expect(listed()[0]).toBe('AAAA00FRAPEAK11 km');
+    expect(dialog().getByLabelText('Latitude')).toHaveValue('45.1000');
+    expect(map().focus).toBe('null'); // the map stays where it is
+    click('Cancel');
+    await open('GEONET');
+    expect(map().position).toBe('{"lat":45.1,"lon":6}');
+    // S001 has no position
+    expect(listed()).toHaveLength(1);
+  });
+
+  it('refuses a position that is not in degrees', async () => {
+    await open();
+    enter('91', '7');
+    expect(dialog().getByText(/decimal degrees/)).toBeInTheDocument();
+    expect(listed()).toEqual([]);
+    fireEvent.paste(dialog().getByLabelText('Latitude'), { clipboardData: { getData: () => '46.0, 7.0' } });
+    expect(listed()).toHaveLength(3);
+    expect(dialog().queryByText(/decimal degrees/)).toBeNull();
+    enter('', '');
+    expect(listed()).toEqual([]);
+  });
+
+  it('uses the location of the browser without sending it', async () => {
+    browser((ok) => ok(at(45, 6.001, 1500)));
+    await open();
+    click('Use current location');
+    await settle();
+    expect(listed()[0]).toBe('AAAA00FRAPEAK< 1 km');
+    expect(dialog().getByText(/to about 2 km/)).toBeInTheDocument();
+    expect(JSON.parse(map().focus!)).toEqual({ lat: 45, lon: 6.001, accuracy: 1500 });
+    const requests = JSON.stringify(vi.mocked(fetch).mock.calls);
+    expect(requests).not.toContain('6.001');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('6.001');
+  });
+
+  it('says why there is no location', async () => {
+    browser((_, fail) => fail({ code: 1 } as GeolocationPositionError));
+    await open();
+    click('Use current location');
+    await settle();
+    expect(dialog().getByText(/was not allowed/)).toBeInTheDocument();
+    expect(dialog().getByRole('button', { name: 'Use current location' })).toBeEnabled();
+  });
+
+  it('has no location on a page without HTTPS', async () => {
+    browser(() => {}, false);
+    await open();
+    expect(dialog().getByRole('button', { name: 'Use current location' })).toBeDisabled();
+    expect(dialog().getByText(/localhost or over HTTPS/)).toBeInTheDocument();
+  });
+
+  it('drops a location that comes after another position', async () => {
+    let late: PositionCallback = () => {};
+    browser((ok) => { late = ok; });
+    await open();
+    click('Use current location');
+    click('map click');
+    late(at(0, 0, 10));
+    await settle();
+    expect(map().position).toBe('{"lat":45.1,"lon":6}');
+  });
+
+  it('reads the position of an observation file', async () => {
+    await open();
+    click('From observation file');
+    const files = within(screen.getByRole('dialog', { name: 'Select an observation file' }));
+    await settle();
+    fireEvent.click(await files.findByText('x.l6'));
+    fireEvent.click(files.getByRole('button', { name: /select/i }));
+    await settle();
+    expect(listed()[0]).toBe('BBBB00ITAno recent data< 1 km');
+    expect(dialog().getByText('From x.l6.')).toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain('/api/downloader/cors/position?path=%2Fworkspace%2Fx.l6');
+
+    filePosition = () => Response.json({ detail: 'Not a RINEX observation file' }, { status: 400 });
+    click('From observation file');
+    await settle();
+    const again = within(screen.getByRole('dialog', { name: 'Select an observation file' }));
+    fireEvent.click(await again.findByText('x.l6'));
+    fireEvent.click(again.getByRole('button', { name: /select/i }));
+    await settle();
+    expect(dialog().getByText('Not a RINEX observation file')).toBeInTheDocument();
+    expect(listed()[0]).toBe('BBBB00ITAno recent data< 1 km');
   });
 });
 

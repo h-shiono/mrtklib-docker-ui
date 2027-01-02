@@ -5,6 +5,8 @@ import { SectionHeader } from '../../common/SectionHeader';
 import { fetchNetworks, fetchStations, type CorsNetwork, type CorsStation, type CredentialsMap } from './api';
 import { CredentialsAlert, RangeRows, DestinationRow, DownloadRow, type RunDownload } from './formParts';
 import { countDays, singleDay, type DownloadRange } from './range';
+import type { Position } from './nearby';
+import { NearbyStationsModal } from './NearbyStationsModal';
 import { StationsInput } from './StationsInput';
 
 const DEFAULT_NETWORK = 'geonet';
@@ -75,6 +77,9 @@ export function CorsForm({ run, shown, credentials, onOpenCredentials }: {
   const [selected, setSelected] = useState(DEFAULT_NETWORK);
   const [values, setValues] = useState<Record<string, FormValues>>({});
   const { lists, load } = useStationLists();
+  const [nearbyOpen, setNearbyOpen] = useState(false);
+  // The same for every network. In memory only: it may be where the user is
+  const [position, setPosition] = useState<Position | null>(null);
 
   const network = networks?.find((n) => n.id === selected) ?? networks?.[0];
   const networkId = network?.id;
@@ -101,6 +106,7 @@ export function CorsForm({ run, shown, credentials, onOpenCredentials }: {
   }
 
   const list = lists[network.id];
+  const known = list && 'stations' in list ? list.stations : null;
   const form = values[network.id] ?? initialValues(network);
   const change = (patch: Partial<FormValues>) =>
     setValues((all) => ({ ...all, [network.id]: { ...(all[network.id] ?? initialValues(network)), ...patch } }));
@@ -132,11 +138,12 @@ export function CorsForm({ run, shown, credentials, onOpenCredentials }: {
         <StationsInput
           key={network.id}
           idLength={network.id_length}
-          stations={list && 'stations' in list ? list.stations : null}
+          stations={known}
           error={list && 'error' in list ? list.error : null}
           onRetry={() => load(network.id)}
           value={stations}
           onChange={(ids) => change({ stations: ids })}
+          onFindNearby={() => setNearbyOpen(true)}
         />
         <RangeRows value={range} minYear={network.first_year} onChange={(r) => change({ range: r })} />
         <FormRow label="Navigation data">
@@ -170,6 +177,19 @@ export function CorsForm({ run, shown, credentials, onOpenCredentials }: {
           },
         }}
       />
+
+      {known && (
+        <NearbyStationsModal
+          opened={nearbyOpen}
+          onClose={() => setNearbyOpen(false)}
+          network={network.name}
+          stations={known}
+          value={stations}
+          position={position}
+          onPosition={setPosition}
+          onApply={(ids) => change({ stations: ids })}
+        />
+      )}
     </Stack>
   );
 }

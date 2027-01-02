@@ -98,6 +98,26 @@ characters of the station number, as in the file names: station 950200 is `0200`
 GEONET stations are also found by their number, and by name and prefecture in
 Japanese.
 
+**Find nearby** lists the stations by distance from a position and shows them on a
+map. Set the position in one of these ways:
+
+- Enter latitude and longitude in degrees, or paste both at once.
+- **Use current location:** the browser asks you first. It works only if you opened
+  the UI at `localhost` or over HTTPS. On a computer without GNSS the estimate can
+  be far off, so check it on the map.
+- **From observation file:** the approximate position in the header of a RINEX
+  observation file (plain, `.gz`, or Hatanaka-compressed), such as your rover's.
+- Click the map. A click on a station chooses it instead.
+
+The position stays in the page: it is not saved or sent to the UI's server. The
+map's background comes from OpenStreetMap, which sees the area you look at; without
+it, the list still works.
+
+- **Former stations** are in the lists too. IGS stations without recent data are
+  marked; GEONET's list does not say which are closed.
+- **GEONET positions** are good to about 1 km, and a few former stations have none.
+  Use them to find a station, not as base station coordinates.
+
 **Observations** stay as they are published, Hatanaka-compressed (`.crx.gz`, or
 `.yyd.gz` / `.yyd.Z` for RINEX 2). Post-processing reads them as is. GSI makes
 the files of a day at about 19:20 UTC of the next day.

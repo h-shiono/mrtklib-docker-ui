@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveStation, searchStations } from './stations';
 
-const station = (id: string, name = '', detail = '') => ({ id, name, detail, lat: 0, lon: 0, height: 0 });
+const station = (id: string, name = '', detail = '') => ({ id, name, detail, note: '', lat: 0, lon: 0, height: 0 });
 const LIST = [station('ABLA00FRA', 'NICE'), station('LAB100FRA', 'PARIS'), station('XYZ100FRA', 'LABO'), station('XYZ200FRA')];
 // As the backend returns GEONET: names in NFKC form
 const GEONET = [station('0200', '山', '北県 950200'), station('0201', '山A', '北県 950201'), station('S001', 'S川', '南県 07S001')];

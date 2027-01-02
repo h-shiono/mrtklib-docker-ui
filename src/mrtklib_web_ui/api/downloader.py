@@ -15,8 +15,8 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_within, resolve_path
-from mrtklib_web_ui.services import cors_networks, download_jobs, gsi_sftp
+from mrtklib_web_ui.paths import WORKSPACE_ROOT, has_hidden_component, is_allowed_path, is_within, resolve_path
+from mrtklib_web_ui.services import cors_networks, download_jobs, gsi_sftp, rinex_header
 from mrtklib_web_ui.services.cors_networks import Archive, Listings, SftpNetwork
 from mrtklib_web_ui.services.credentials import (
     get_credential,
@@ -494,6 +494,21 @@ async def cors_station_list(network: str) -> list[cors_networks.Station]:
         return await cors_networks.stations(network)
     except (httpx.HTTPError, ValueError) as e:
         raise HTTPException(502, f"Could not read the station list: {_error_text(e)}") from e
+
+
+@router.get("/cors/position")
+async def observation_file_position(path: str) -> dict[str, float]:
+    """Approximate position in the header of an observation file, to find near stations."""
+    target = resolve_path(path)
+    if not is_allowed_path(target) or has_hidden_component(target):
+        raise HTTPException(403, "Access denied")
+    if not target.is_file():
+        raise HTTPException(404, "File not found")
+    try:
+        lat, lon = await asyncio.to_thread(rinex_header.approx_position, target)
+    except (OSError, ValueError) as e:
+        raise HTTPException(400, _error_text(e)) from e
+    return {"lat": lat, "lon": lon}
 
 
 class CorsRequest(DayRange):

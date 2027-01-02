@@ -13,7 +13,7 @@ import time
 import tomllib
 import unicodedata
 from collections.abc import Callable, Iterable
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -28,6 +28,9 @@ logger = logging.getLogger(__name__)
 DEFINITIONS = Path(__file__).with_suffix(".toml")
 
 HttpsUrl = Annotated[str, StringConstraints(pattern=r"^https://")]
+
+# An IGS station without data for so long is marked
+FORMER_AFTER = timedelta(days=60)
 
 TIMEOUT = httpx.Timeout(60.0, connect=15.0)
 MAX_TEXT_BYTES = 20_000_000
@@ -137,6 +140,8 @@ class Station(BaseModel):
     name: str
     # More to find it by: GEONET has the prefecture and the full station number
     detail: str = ""
+    # Shown, not searched
+    note: str = ""
     lat: float | None = None
     lon: float | None = None
     height: float | None = None
@@ -240,7 +245,21 @@ def _centipede_station(row: dict[str, Any]) -> Station:
 
 def _igs_station(item: tuple[str, dict[str, Any]]) -> Station:
     station_id, data = item
-    return Station(id=station_id, name="", lat=data["Latitude"], lon=data["Longitude"], height=data["Height"])
+    return Station(
+        id=station_id, name="", note=_igs_note(data.get("LastData")),
+        lat=data["Latitude"], lon=data["Longitude"], height=data["Height"],
+    )
+
+
+def _igs_note(last_data: Any) -> str:
+    """Marks a station without recent data."""
+    if not last_data:  # 1 of 234 such stations had data on 2026/350
+        return "no recent data"
+    try:
+        former = date.today() - date.fromisoformat(last_data) > FORMER_AFTER
+    except (TypeError, ValueError):
+        return ""
+    return f"last data {last_data}" if former else ""
 
 
 def _mesh_centre(code: str) -> tuple[float, float] | None:

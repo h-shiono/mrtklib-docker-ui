@@ -107,6 +107,8 @@ export interface CorsStation {
   name: string;
   /** More to find it by: GEONET has the prefecture and the full number. */
   detail: string;
+  /** Shown, not searched: an IGS station without recent data. */
+  note: string;
   /** Null for a station whose list gives no position. */
   lat: number | null;
   lon: number | null;
@@ -121,3 +123,7 @@ async function get<T>(path: string): Promise<T> {
 
 export const fetchNetworks = () => get<CorsNetwork[]>('/cors/networks');
 export const fetchStations = (network: string) => get<CorsStation[]>(`/cors/networks/${network}/stations`);
+
+/** Approximate position in the header of an observation file. */
+export const fetchObservationPosition = (path: string) =>
+  get<{ lat: number; lon: number }>(`/cors/position?path=${encodeURIComponent(path)}`);
